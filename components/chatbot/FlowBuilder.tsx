@@ -189,6 +189,7 @@ function FlowCanvas({
 
   const [ready, setReady] = useState(false);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   // Phones: the node palette is an off-canvas drawer instead of a fixed column.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -524,11 +525,18 @@ function FlowCanvas({
       setValidation(local);
       return local;
     }
-    // Prefer the server endpoint (authoritative), fall back to the shared lib.
+    // The server runs the same rules and is the one that gates publishing, so ask it
+    // first. An answer without `issues` is an older gateway: fall back rather than
+    // render it, because reading issues off it is what used to kill the toolbar.
     try {
       const result = await validateMutation.mutateAsync({ id: flowId, nodes: serializeNodes(nodes), edges: serializeEdges(edges) });
-      setValidation(result);
-      return result;
+      if (Array.isArray(result?.issues)) {
+        setValidation(result);
+        return result;
+      }
+      const local = validateFlow(toFlowDocument(serializeNodes(nodes), serializeEdges(edges)));
+      setValidation(local);
+      return local;
     } catch {
       const local = validateFlow(toFlowDocument(serializeNodes(nodes), serializeEdges(edges)));
       setValidation(local);
@@ -538,25 +546,34 @@ function FlowCanvas({
 
   const setPublished = useCallback(
     async (next: boolean) => {
-      if (next) {
-        const result = await runValidation();
-        if (!result.valid) return; // block publish on errors
-        await saveNow();
-        if (localOnly) {
+      setPublishError(null);
+      try {
+        if (next) {
+          const result = await runValidation();
+          if (!result.valid) {
+            // The banner lists them; this says why the button appeared to do nothing.
+            setPublishError("Fix the errors below, then publish.");
+            return;
+          }
+          await saveNow();
+          if (localOnly) {
+            setIsActive(true);
+            return;
+          }
+          await publish.mutateAsync(flowId);
           setIsActive(true);
           return;
         }
-        await publish.mutateAsync(flowId);
-        setIsActive(true);
-        return;
-      }
-      await saveNow();
-      if (localOnly) {
+        await saveNow();
+        if (localOnly) {
+          setIsActive(false);
+          return;
+        }
+        await draft.mutateAsync(flowId);
         setIsActive(false);
-        return;
+      } catch (err) {
+        setPublishError(err instanceof Error ? err.message : "Could not change whether this flow is live.");
       }
-      await draft.mutateAsync(flowId);
-      setIsActive(false);
     },
     [runValidation, saveNow, localOnly, publish, draft, flowId],
   );
@@ -567,7 +584,8 @@ function FlowCanvas({
   );
 
   const saveState: "saving" | "dirty" | "saved" = autosave.isPending ? "saving" : dirty ? "dirty" : "saved";
-  const errorCount = validation?.issues.filter((i) => i.severity === "error").length ?? 0;
+  const issues = validation?.issues ?? [];
+  const errorCount = issues.filter((i) => i.severity === "error").length;
 
   return (
     <div ref={wrapperRef} className="fixed inset-0 z-50 flex flex-col bg-white">
@@ -618,7 +636,17 @@ function FlowCanvas({
       </header>
 
       {/* Validation banner */}
-      {validation && validation.issues.length > 0 && (
+      {publishError && (
+        <div className="flex items-start gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{publishError}</span>
+          <button onClick={() => setPublishError(null)} aria-label="Dismiss" className="rounded p-0.5 hover:bg-black/5">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {issues.length > 0 && (
         <div className={cn("flex items-start gap-2 border-b px-4 py-2 text-sm", errorCount > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-800")}>
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="min-w-0 flex-1">
@@ -626,10 +654,10 @@ function FlowCanvas({
               {errorCount > 0 ? `${errorCount} error${errorCount === 1 ? "" : "s"} block publishing` : "Flow looks OK — with warnings"}
             </span>
             <ul className="mt-0.5 space-y-0.5">
-              {validation.issues.slice(0, 4).map((iss, i) => (
+              {issues.slice(0, 4).map((iss, i) => (
                 <li key={i} className="truncate text-xs">• {iss.message}</li>
               ))}
-              {validation.issues.length > 4 && <li className="text-xs opacity-70">…and {validation.issues.length - 4} more</li>}
+              {issues.length > 4 && <li className="text-xs opacity-70">…and {issues.length - 4} more</li>}
             </ul>
           </div>
           <button onClick={() => setValidation(null)} aria-label="Dismiss" className="rounded p-0.5 hover:bg-black/5">
