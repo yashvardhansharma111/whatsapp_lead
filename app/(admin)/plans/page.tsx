@@ -43,6 +43,7 @@ import {
   thClass,
 } from "@/components/admin/ui";
 import { PlanFormModal, type AdminPlan, type PlanFormMode } from "@/components/admin/PlanFormModal";
+import { AiCreditPacks } from "@/components/admin/AiCreditPacks";
 import { cn, formatCompact, formatCurrency } from "@/lib/utils";
 
 // ─── Vocabulary ───────────────────────────────────────────────────────────────
@@ -343,6 +344,12 @@ export default function AdminPlansPage() {
           onDelete={setDeleting}
         />
       )}
+
+      {/* Sold alongside the plans rather than inside one: a pack tops up whichever plan
+          the customer is on, once its own monthly allowance is gone. */}
+      <div className="mt-6">
+        <AiCreditPacks />
+      </div>
 
       <PlanFormModal mode={form} onClose={() => setForm(null)} />
       <DeletePlanModal plan={deleting} onClose={() => setDeleting(null)} />

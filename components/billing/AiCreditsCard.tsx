@@ -24,13 +24,16 @@ import { cn, formatCompact } from "@/lib/utils";
 interface AiCreditsData {
   packs: { id: string; credits: number; priceMinor: number }[];
   aiEnabled: boolean;
+  /** Zero is the unlimited sentinel on every plan cap, this one included. */
+  unlimited: boolean;
   /** The plan's own allowance for this period. */
   included: number;
   /** How much of that allowance has been spent. */
   used: number;
   /** Bought credits still unspent. These carry over. */
   extra: number;
-  remaining: number;
+  /** Null on an unlimited plan, where there is no number to count down. */
+  remaining: number | null;
   hasRazorpay: boolean;
 }
 
@@ -76,7 +79,7 @@ export function AiCreditsCard() {
       });
       if (!paid) return null;
 
-      return api<{ credits?: number; remaining: number }>("/api/billing/ai-credits/order", {
+      return api<{ credits?: number; remaining: number | null }>("/api/billing/ai-credits/order", {
         method: "PUT",
         json: paid,
       });
@@ -85,7 +88,12 @@ export function AiCreditsCard() {
       if (!result) return;
       queryClient.invalidateQueries({ queryKey: ["ai-credits"] });
       queryClient.invalidateQueries({ queryKey: ["billing"] });
-      showToast(`Credits added. ${formatCompact(result.remaining)} AI replies available.`, "success");
+      showToast(
+        result.remaining == null
+          ? "Credits added."
+          : `Credits added. ${formatCompact(result.remaining)} AI replies available.`,
+        "success",
+      );
     },
     onError: (e: Error) => showToast(e.message, "error"),
     onSettled: () => setBuying(null),
@@ -93,10 +101,27 @@ export function AiCreditsCard() {
 
   if (isLoading || !data || !data.aiEnabled) return null;
 
+  // An unlimited plan has nothing to count down and nothing worth buying, so the card
+  // says so and stops. Showing packs here would be selling someone what they already have.
+  if (data.unlimited) {
+    return (
+      <Card className="p-5">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          <Sparkles className="h-4 w-4 text-emerald-600" aria-hidden />
+          AI credits
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Your plan includes unlimited AI replies, so there is nothing to run out of.
+        </p>
+      </Card>
+    );
+  }
+
   const left = Math.max(0, data.included - data.used);
-  const pct = data.included > 0 ? Math.min(100, Math.round((data.used / data.included) * 100)) : 0;
+  const pct = Math.min(100, Math.round((data.used / data.included) * 100));
   const tone = pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500";
-  const dry = data.remaining === 0;
+  const remaining = data.remaining ?? 0;
+  const dry = remaining === 0;
 
   return (
     <Card className="p-5">
@@ -111,29 +136,20 @@ export function AiCreditsCard() {
           </p>
         </div>
         <p className={cn("text-right text-sm font-semibold tabular-nums", dry ? "text-rose-600" : "text-slate-900")}>
-          {formatCompact(data.remaining)}
+          {formatCompact(remaining)}
           <span className="block text-xs font-normal text-slate-400">available now</span>
         </p>
       </div>
 
-      {data.included > 0 && (
-        <div className="mt-3">
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${pct}%` }} />
-          </div>
-          <p className="mt-1.5 text-xs text-slate-500">
-            {formatCompact(left)} of your plan&apos;s {formatCompact(data.included)} left this period
-            {data.extra > 0 && <>, plus {formatCompact(data.extra)} bought credits that carry over</>}.
-          </p>
+      <div className="mt-3">
+        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${pct}%` }} />
         </div>
-      )}
-
-      {data.included === 0 && (
-        <p className="mt-3 text-xs text-slate-500">
-          Your plan includes no monthly allowance, so AI runs on bought credits only.
-          {data.extra > 0 && <> You have {formatCompact(data.extra)} left.</>}
+        <p className="mt-1.5 text-xs text-slate-500">
+          {formatCompact(left)} of your plan&apos;s {formatCompact(data.included)} left this period
+          {data.extra > 0 && <>, plus {formatCompact(data.extra)} bought credits that carry over</>}.
         </p>
-      )}
+      </div>
 
       {data.hasRazorpay ? (
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
