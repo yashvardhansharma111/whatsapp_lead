@@ -176,11 +176,23 @@ function InstructionSelect({
   );
 }
 
+/** How long the assistant keeps reading a thread back. */
+const MEMORY_WINDOWS = [
+  { minutes: 60,    label: "1 hour" },
+  { minutes: 240,   label: "4 hours" },
+  { minutes: 720,   label: "12 hours" },
+  { minutes: 1440,  label: "1 day" },
+  { minutes: 4320,  label: "3 days" },
+  { minutes: 10080, label: "1 week" },
+  { minutes: 0,     label: "The whole conversation, however old" },
+];
+
 const INITIAL = {
   aiEnabled: true,
   model: "", // "" = workspace default
   temperature: 0.7,
   maxTokens: 512,
+  memoryMinutes: 720,
   autoReply: true,
   replyDelay: 3,
   offHoursOnly: false,
@@ -209,6 +221,7 @@ export default function AISettingsPage() {
         aiEnabled: boolean; aiModel: string; autoReply: boolean;
         autoReplyDelay: number; aiPersonality: string | null;
         aiTemperature: number | null; aiMaxTokens: number | null;
+        aiMemoryMinutes: number | null;
         aiSystemPrompt: string | null; offHoursMessage: string | null;
         aiInstructions: unknown; businessName: string | null;
         provider: "openrouter" | "groq"; defaultModel: string;
@@ -251,6 +264,7 @@ export default function AISettingsPage() {
       personality: aiData.aiPersonality ?? f.personality,
       temperature: aiData.aiTemperature ?? f.temperature,
       maxTokens: aiData.aiMaxTokens ?? f.maxTokens,
+      memoryMinutes: aiData.aiMemoryMinutes ?? f.memoryMinutes,
       systemPrompt: aiData.aiSystemPrompt ?? f.systemPrompt,
       // A business that has never saved the structured fields comes back null; it starts on the
       // defaults, which are themselves a complete valid set, so the form is never in the
@@ -294,6 +308,7 @@ export default function AISettingsPage() {
           personality: aiData.aiPersonality ?? INITIAL.personality,
           temperature: aiData.aiTemperature ?? INITIAL.temperature,
           maxTokens: aiData.aiMaxTokens ?? INITIAL.maxTokens,
+          memoryMinutes: aiData.aiMemoryMinutes ?? INITIAL.memoryMinutes,
           systemPrompt: aiData.aiSystemPrompt ?? INITIAL.systemPrompt,
           instructions: parseInstructions(aiData.aiInstructions) ?? INITIAL.instructions,
           offHoursMessage: aiData.offHoursMessage ?? INITIAL.offHoursMessage,
@@ -312,6 +327,7 @@ export default function AISettingsPage() {
       form.personality !== savedSnapshot.personality ||
       form.temperature !== savedSnapshot.temperature ||
       form.maxTokens !== savedSnapshot.maxTokens ||
+      form.memoryMinutes !== savedSnapshot.memoryMinutes ||
       form.systemPrompt !== savedSnapshot.systemPrompt ||
       JSON.stringify(form.instructions) !== JSON.stringify(savedSnapshot.instructions) ||
       form.offHoursMessage !== savedSnapshot.offHoursMessage ||
@@ -351,6 +367,7 @@ export default function AISettingsPage() {
         aiPersonality: form.personality,
         aiTemperature: form.temperature,
         aiMaxTokens: form.maxTokens,
+        aiMemoryMinutes: form.memoryMinutes,
         aiSystemPrompt: form.systemPrompt,
         aiInstructions: form.instructions,
         offHoursMessage: form.offHoursMessage,
@@ -638,6 +655,25 @@ export default function AISettingsPage() {
               className={cn(inputClass, "disabled:bg-slate-50 disabled:text-slate-400")}
             />
             <p className="mt-1 text-xs text-slate-500">Caps the length of a single reply.</p>
+          </Field>
+
+          <Field label="Remember a chat for" htmlFor="ai-memory">
+            <select
+              id="ai-memory"
+              value={String(form.memoryMinutes)}
+              disabled={!form.aiEnabled}
+              onChange={(e) => set("memoryMinutes", Number(e.target.value))}
+              className={cn(inputClass, "disabled:bg-slate-50 disabled:text-slate-400")}
+            >
+              {MEMORY_WINDOWS.map((w) => (
+                <option key={w.minutes} value={w.minutes}>{w.label}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">
+              How far back the assistant reads before answering. A customer returning after
+              longer than this is answered fresh, rather than in the context of whatever they
+              were discussing last time.
+            </p>
           </Field>
         </SettingsCard>
 

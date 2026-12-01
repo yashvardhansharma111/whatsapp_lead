@@ -169,6 +169,24 @@ const RERUN_GAPS = [
   { minutes: 43200, label: "30 days of quiet" },
 ];
 
+/**
+ * How long someone may take to answer before the flow gives up on where they were.
+ *
+ * Separate from the gap above: that one decides when a *finished* flow may run again,
+ * this one decides how long a *half-answered* one waits. Without it a customer who
+ * stopped replying on Monday and wrote again on Saturday was handed question four of a
+ * conversation they had forgotten.
+ */
+const RESUME_WINDOWS = [
+  { minutes: 30,    label: "30 minutes" },
+  { minutes: 60,    label: "1 hour" },
+  { minutes: 360,   label: "6 hours" },
+  { minutes: 1440,  label: "1 day" },
+  { minutes: 4320,  label: "3 days" },
+  { minutes: 10080, label: "1 week" },
+  { minutes: 0,     label: "No limit — pick up wherever they left off" },
+];
+
 const RERUN_HINT: Record<string, string> = {
   always: "The flow starts over on every message that matches, even four sent in a row.",
   after:  "A reply inside the gap carries on the same enquiry. After the gap, the flow starts from the beginning again — so someone coming back next week about something else is treated as a new enquiry.",
@@ -231,6 +249,24 @@ function StartFields({ data, set }: { data: StartNodeData; set: Setter }) {
           <p className="text-[11px] leading-snug text-slate-400">{RERUN_HINT[rerun]}</p>
         </div>
       )}
+
+      <div className="space-y-2">
+        <span className={labelCls}>Wait for an answer for</span>
+        <select
+          className={inputClass}
+          value={String(data.resumeWithinMinutes ?? 1440)}
+          onChange={(e) => set({ resumeWithinMinutes: Number(e.target.value) })}
+        >
+          {RESUME_WINDOWS.map((w) => (
+            <option key={w.minutes} value={w.minutes}>{w.label}</option>
+          ))}
+        </select>
+        <p className="text-[11px] leading-snug text-slate-400">
+          Someone who stops halfway is picked up where they left off if they answer within
+          this. After it, their next message starts the flow from the beginning — so nobody
+          comes back a week later to question four of a conversation they have forgotten.
+        </p>
+      </div>
 
       {/* Only a keyword trigger has keywords, and showing the editor for the others
           would imply they are consulted. */}
