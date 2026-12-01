@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Handle, NodeResizer, Position, type NodeProps, type NodeTypes } from "@xyflow/react";
 import { cn } from "@/lib/utils";
 import {
@@ -20,14 +21,17 @@ import {
   type LeadStageNodeData,
   type NotifyNodeData,
   type AiNodeData,
+  type CreateLeadNodeData,
 } from "@/lib/chatbot/types";
 import { NODE_ICON } from "./nodeMeta";
+import { useNodeIssues } from "./FlowIssues";
 import { NAV_AGENT, NAV_BACK, NAV_HOME } from "@/lib/chatbot/menu";
 
 const handleClass = "h-2.5! w-2.5! border-2! border-white! bg-slate-400!";
 
 function NodeShell({
   kind,
+  nodeId,
   title,
   children,
   selected,
@@ -36,6 +40,8 @@ function NodeShell({
   resizable = true,
 }: {
   kind: NodeKind;
+  /** Which step this is, so it can show its own problems. */
+  nodeId?: string;
   title: string;
   children?: React.ReactNode;
   selected?: boolean;
@@ -45,11 +51,19 @@ function NodeShell({
 }) {
   const meta = NODE_META[kind];
   const Icon = NODE_ICON[kind];
+  // A step that is not finished says so on the card, as it is built, rather than waiting
+  // for someone to press Validate and read a list on the far side of the screen.
+  const { worst, flashing } = useNodeIssues(nodeId);
+  const isError = worst?.severity === "error";
   return (
     <div
       className={cn(
         "min-h-28 min-w-56 rounded-xl border bg-white shadow-md transition",
-        selected ? "border-emerald-500 ring-2 ring-emerald-500/30" : "border-slate-200",
+        selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : isError ? "border-rose-300"
+          : worst ? "border-amber-300"
+          : "border-slate-200",
+        flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 224, height: height ?? undefined }}
     >
@@ -63,6 +77,15 @@ function NodeShell({
       <div className="px-3 py-2.5">
         <p className="truncate text-sm font-medium text-slate-900">{title}</p>
         {children}
+        {worst && (
+          <p className={cn(
+            "mt-1.5 flex items-start gap-1 text-[11px] leading-snug",
+            isError ? "text-rose-600" : "text-amber-600",
+          )}>
+            <TriangleAlert className="mt-px h-3 w-3 shrink-0" aria-hidden />
+            <span className="line-clamp-2">{worst.message}</span>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -88,11 +111,11 @@ const TRIGGER_HINT: Record<string, string> = {
   WEBHOOK: "Custom webhook",
 };
 
-const StartNode = memo(({ data, selected }: NodeProps) => {
+const StartNode = memo(({ id, data, selected }: NodeProps) => {
   const d = data as { label?: string; triggerType?: string };
   const hint = TRIGGER_HINT[d.triggerType ?? "KEYWORD"] ?? "Keyword match";
   return (
-    <NodeShell kind="start" title={d.label || "Start"} selected={selected} resizable={false}>
+    <NodeShell kind="start" nodeId={id} title={d.label || "Start"} selected={selected} resizable={false}>
       {summary(hint, "")}
       <Handle type="source" position={Position.Right} className={handleClass} />
     </NodeShell>
@@ -100,10 +123,10 @@ const StartNode = memo(({ data, selected }: NodeProps) => {
 });
 StartNode.displayName = "StartNode";
 
-const MessageNode = memo(({ data, selected, width, height }: NodeProps) => {
+const MessageNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as MessageNodeData;
   return (
-    <NodeShell kind="message" title={d.label || "Message"} selected={selected} width={width} height={height}>
+    <NodeShell kind="message" nodeId={id} title={d.label || "Message"} selected={selected} width={width} height={height}>
       {summary(d.text || (d.mediaUrl ? `Media: ${d.mediaType ?? "file"}` : undefined))}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -112,10 +135,10 @@ const MessageNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 MessageNode.displayName = "MessageNode";
 
-const QuestionNode = memo(({ data, selected, width, height }: NodeProps) => {
+const QuestionNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as QuestionNodeData;
   return (
-    <NodeShell kind="question" title={d.label || "Question"} selected={selected} width={width} height={height}>
+    <NodeShell kind="question" nodeId={id} title={d.label || "Question"} selected={selected} width={width} height={height}>
       {summary(d.question)}
       {d.variable ? (
         <p className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700">
@@ -129,7 +152,7 @@ const QuestionNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 QuestionNode.displayName = "QuestionNode";
 
-const ConditionNode = memo(({ data, selected, width, height }: NodeProps) => {
+const ConditionNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as ConditionNodeData;
   const routes = d.routes ?? [];
   const outputs = [...routes.map((r) => ({ id: r.id, label: r.label || r.variable || "route" })), { id: "else", label: "else" }];
@@ -137,11 +160,20 @@ const ConditionNode = memo(({ data, selected, width, height }: NodeProps) => {
   // mount at whatever minHeight says, so a constant meant a fifth route painted
   // itself outside the card.
   const minHeight = Math.max(128, 96 + outputs.length * 24);
+  // As with the menu: the route handles sit at measured offsets, so this card shows its
+  // state in the frame rather than in a line of its own.
+  const { worst, flashing } = useNodeIssues(id);
+  const isError = worst?.severity === "error";
   return (
     <div
+      title={worst?.message}
       className={cn(
         "min-w-56 rounded-xl border bg-white shadow-md transition",
-        selected ? "border-emerald-500 ring-2 ring-emerald-500/30" : "border-slate-200",
+        selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : isError ? "border-rose-300"
+          : worst ? "border-amber-300"
+          : "border-slate-200",
+        flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 224, height: height ?? undefined, minHeight }}
     >
@@ -181,10 +213,10 @@ function NODEIconCondition() {
   return <Icon className="h-4 w-4 shrink-0" />;
 }
 
-const TemplateNode = memo(({ data, selected, width, height }: NodeProps) => {
+const TemplateNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as TemplateNodeData;
   return (
-    <NodeShell kind="template" title={d.label || "Send Template"} selected={selected} width={width} height={height}>
+    <NodeShell kind="template" nodeId={id} title={d.label || "Send Template"} selected={selected} width={width} height={height}>
       {summary(d.templateName ? `${d.templateName} (${d.language ?? "en"})` : undefined, "No template set")}
       {(d.bodyVars?.length ?? 0) > 0 && (
         <p className="mt-1 text-[11px] text-slate-400">{d.bodyVars!.length} variable{d.bodyVars!.length > 1 ? "s" : ""}</p>
@@ -196,10 +228,10 @@ const TemplateNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 TemplateNode.displayName = "TemplateNode";
 
-const SetVariableNode = memo(({ data, selected, width, height }: NodeProps) => {
+const SetVariableNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as SetVariableNodeData;
   return (
-    <NodeShell kind="set_variable" title={d.label || "Set Variable"} selected={selected} width={width} height={height}>
+    <NodeShell kind="set_variable" nodeId={id} title={d.label || "Set Variable"} selected={selected} width={width} height={height}>
       {summary(d.variable ? `{{${d.variable}}} = ${d.value || "…"}` : undefined, "Not configured")}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -208,10 +240,10 @@ const SetVariableNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 SetVariableNode.displayName = "SetVariableNode";
 
-const ApiNode = memo(({ data, selected, width, height }: NodeProps) => {
+const ApiNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as ApiNodeData;
   return (
-    <NodeShell kind="api" title={d.label || "API Call"} selected={selected} width={width} height={height}>
+    <NodeShell kind="api" nodeId={id} title={d.label || "API Call"} selected={selected} width={width} height={height}>
       {summary(d.url ? `${d.method ?? "GET"} ${d.url}` : undefined, "No URL set")}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -220,10 +252,10 @@ const ApiNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 ApiNode.displayName = "ApiNode";
 
-const DelayNode = memo(({ data, selected, width, height }: NodeProps) => {
+const DelayNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as DelayNodeData;
   return (
-    <NodeShell kind="delay" title={d.label || "Delay"} selected={selected} width={width} height={height}>
+    <NodeShell kind="delay" nodeId={id} title={d.label || "Delay"} selected={selected} width={width} height={height}>
       {summary(d.seconds ? `Wait ${d.seconds}s` : undefined, "No delay set")}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -232,10 +264,10 @@ const DelayNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 DelayNode.displayName = "DelayNode";
 
-const HandoffNode = memo(({ data, selected, width, height }: NodeProps) => {
+const HandoffNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as HandoffNodeData;
   return (
-    <NodeShell kind="handoff" title={d.label || "Transfer to human"} selected={selected} width={width} height={height}>
+    <NodeShell kind="handoff" nodeId={id} title={d.label || "Transfer to human"} selected={selected} width={width} height={height}>
       {summary(d.team || d.department ? `To: ${d.team ?? d.department}${d.queue ? ` / ${d.queue}` : ""}` : "Assign to a human agent")}
       <Handle type="target" position={Position.Left} className={handleClass} />
     </NodeShell>
@@ -243,10 +275,23 @@ const HandoffNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 HandoffNode.displayName = "HandoffNode";
 
-const QualifyLeadNode = memo(({ data, selected, width, height }: NodeProps) => {
+const CreateLeadNode = memo(({ id, data, selected, width, height }: NodeProps) => {
+  const d = data as CreateLeadNodeData;
+  const where = d.stageName?.trim() ? `Into ${d.stageName.trim()}` : "Into the first stage";
+  return (
+    <NodeShell kind="create_lead" nodeId={id} title={d.label || "Create a lead"} selected={selected} width={width} height={height}>
+      {summary(`${where}${d.skipIfOpen ? ", unless one is already open" : ""}`)}
+      <Handle type="target" position={Position.Left} className={handleClass} />
+      <Handle type="source" position={Position.Right} className={handleClass} />
+    </NodeShell>
+  );
+});
+CreateLeadNode.displayName = "CreateLeadNode";
+
+const QualifyLeadNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as QualifyLeadNodeData;
   return (
-    <NodeShell kind="qualify_lead" title={d.label || "Score the lead"} selected={selected} width={width} height={height}>
+    <NodeShell kind="qualify_lead" nodeId={id} title={d.label || "Score the lead"} selected={selected} width={width} height={height}>
       {summary(`Into {{${d.saveScoreAs || "lead_score"}}} and {{${d.saveLabelAs || "lead_label"}}}`)}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -255,11 +300,11 @@ const QualifyLeadNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 QualifyLeadNode.displayName = "QualifyLeadNode";
 
-const TagNode = memo(({ data, selected, width, height }: NodeProps) => {
+const TagNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as TagNodeData;
   const tags = d.tags ?? [];
   return (
-    <NodeShell kind="tag" title={d.label || "Tag contact"} selected={selected} width={width} height={height}>
+    <NodeShell kind="tag" nodeId={id} title={d.label || "Tag contact"} selected={selected} width={width} height={height}>
       {summary(tags.length ? `${d.action === "remove" ? "Remove" : "Add"}: ${tags.join(", ")}` : "No tags chosen")}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -268,10 +313,10 @@ const TagNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 TagNode.displayName = "TagNode";
 
-const LeadStageNode = memo(({ data, selected, width, height }: NodeProps) => {
+const LeadStageNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as LeadStageNodeData;
   return (
-    <NodeShell kind="lead_stage" title={d.label || "Move lead stage"} selected={selected} width={width} height={height}>
+    <NodeShell kind="lead_stage" nodeId={id} title={d.label || "Move lead stage"} selected={selected} width={width} height={height}>
       {summary(d.stageName ? `To: ${d.stageName}` : "No stage chosen")}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -280,13 +325,13 @@ const LeadStageNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 LeadStageNode.displayName = "LeadStageNode";
 
-const NotifyNode = memo(({ data, selected, width, height }: NodeProps) => {
+const NotifyNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as NotifyNodeData;
   const who = d.target === "managers" ? "Managers"
     : d.target === "department" ? (d.departmentName || "A transfer team")
     : "Whoever is assigned";
   return (
-    <NodeShell kind="notify" title={d.label || "Notify the team"} selected={selected} width={width} height={height}>
+    <NodeShell kind="notify" nodeId={id} title={d.label || "Notify the team"} selected={selected} width={width} height={height}>
       {summary(who)}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -295,10 +340,10 @@ const NotifyNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 NotifyNode.displayName = "NotifyNode";
 
-const AiNode = memo(({ data, selected, width, height }: NodeProps) => {
+const AiNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as AiNodeData;
   return (
-    <NodeShell kind="ai" title={d.label || "AI Response"} selected={selected} width={width} height={height}>
+    <NodeShell kind="ai" nodeId={id} title={d.label || "AI Response"} selected={selected} width={width} height={height}>
       {summary(d.prompt)}
       <Handle type="target" position={Position.Left} className={handleClass} />
       <Handle type="source" position={Position.Right} className={handleClass} />
@@ -307,10 +352,10 @@ const AiNode = memo(({ data, selected, width, height }: NodeProps) => {
 });
 AiNode.displayName = "AiNode";
 
-const EndNode = memo(({ data, selected }: NodeProps) => {
+const EndNode = memo(({ id, data, selected }: NodeProps) => {
   const d = data as { label?: string };
   return (
-    <NodeShell kind="end" title={d.label || "End"} selected={selected} resizable={false}>
+    <NodeShell kind="end" nodeId={id} title={d.label || "End"} selected={selected} resizable={false}>
       {summary("Flow ends here", "")}
       <Handle type="target" position={Position.Left} className={handleClass} />
     </NodeShell>
@@ -347,7 +392,7 @@ const MENU_ROW_PITCH = MENU_ROW_H + MENU_ROW_GAP;
 const MENU_FIRST_ROW_MID =
   MENU_HEADER_H + MENU_BODY_PAD + MENU_LABEL_H + MENU_PROMPT_H + MENU_LIST_GAP + MENU_ROW_H / 2;
 
-const MenuNode = memo(({ data, selected, width, height }: NodeProps) => {
+const MenuNode = memo(({ id, data, selected, width, height }: NodeProps) => {
   const d = data as MenuNodeData;
   const options = (d.options ?? []).filter((o) => o.id);
 
@@ -369,11 +414,21 @@ const MenuNode = memo(({ data, selected, width, height }: NodeProps) => {
   const rowCount = branching.length + nav.length;
   const minHeight = MENU_FIRST_ROW_MID + MENU_ROW_H / 2 + Math.max(0, rowCount - 1) * MENU_ROW_PITCH + MENU_BODY_PAD;
 
+  // Every handle on this card sits at a measured offset, so the state goes in the frame
+  // and in the prompt line that is already there rather than in a line of its own.
+  const { worst, flashing } = useNodeIssues(id);
+  const isError = worst?.severity === "error";
+
   return (
     <div
+      title={worst?.message}
       className={cn(
         "relative min-w-56 rounded-xl border bg-white shadow-md transition",
-        selected ? "border-emerald-500 ring-2 ring-emerald-500/30" : "border-slate-200",
+        selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : isError ? "border-rose-300"
+          : worst ? "border-amber-300"
+          : "border-slate-200",
+        flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 240, height: height ?? undefined, minHeight }}
     >
@@ -411,11 +466,11 @@ const MenuNode = memo(({ data, selected, width, height }: NodeProps) => {
           <p
             className={cn(
               "line-clamp-2 overflow-hidden text-[11px] leading-4",
-              d.prompt ? "text-slate-500" : "italic text-slate-400",
+              d.prompt ? "text-slate-500" : "italic text-amber-600",
             )}
             style={{ height: MENU_PROMPT_H }}
           >
-            {d.prompt || "No prompt set"}
+            {d.prompt || "No prompt — customers will not know what they are picking"}
           </p>
 
           <ul style={{ marginTop: MENU_LIST_GAP }}>
@@ -479,6 +534,7 @@ export const nodeTypes: NodeTypes = {
   delay: DelayNode,
   set_variable: SetVariableNode,
   handoff: HandoffNode,
+  create_lead: CreateLeadNode,
   qualify_lead: QualifyLeadNode,
   tag: TagNode,
   lead_stage: LeadStageNode,

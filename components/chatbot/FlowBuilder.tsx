@@ -63,6 +63,7 @@ import { useAutosaveFlow, useDraftFlow, useFlow, usePublishFlow, useValidateFlow
 import { nodeTypes } from "./FlowNodes";
 import { NodePalette, DND_MIME } from "./NodePalette";
 import { CollectedPanel } from "./CollectedPanel";
+import { FlowIssuesProvider, issuesByNode } from "./FlowIssues";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { PreviewPanel } from "./PreviewPanel";
 import { useFlowEditor } from "./useFlowEditor";
@@ -182,7 +183,7 @@ function FlowCanvas({
   const publish = usePublishFlow();
   const draft = useDraftFlow();
   const validateMutation = useValidateFlow();
-  const { screenToFlowPosition, zoomIn, zoomOut, fitView } = useReactFlow();
+  const { screenToFlowPosition, zoomIn, zoomOut, fitView, setCenter } = useReactFlow();
 
   const editor = useFlowEditor([], []);
   const { nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, takeSnapshot, undo, redo, reset, canUndo, canRedo } = editor;
@@ -190,6 +191,8 @@ function FlowCanvas({
   const [ready, setReady] = useState(false);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+  /** The step the author has just been sent to, highlighted until it settles. */
+  const [flashId, setFlashId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   // Phones: the node palette is an off-canvas drawer instead of a fixed column.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -578,6 +581,24 @@ function FlowCanvas({
     [runValidation, saveNow, localOnly, publish, draft, flowId],
   );
 
+  /**
+   * Walk the canvas over to a step and pick it out.
+   *
+   * Every problem the builder reports names a step, and until now naming it was all it
+   * did — the author was left to match a label against a dozen cards. Selecting it also
+   * opens its settings, which is where the fix is made.
+   */
+  const focusNode = useCallback((nodeId: string) => {
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === nodeId })));
+    const w = node.measured?.width ?? node.width ?? 224;
+    const h = node.measured?.height ?? node.height ?? 112;
+    setCenter(node.position.x + w / 2, node.position.y + h / 2, { zoom: 1, duration: 450 });
+    setFlashId(nodeId);
+    window.setTimeout(() => setFlashId((cur) => (cur === nodeId ? null : cur)), 2400);
+  }, [nodes, setNodes, setCenter]);
+
   const flowDoc: FlowDocument = useMemo(
     () => toFlowDocument(serializeNodes(nodes), serializeEdges(edges)),
     [nodes, edges],
@@ -587,7 +608,12 @@ function FlowCanvas({
   const issues = validation?.issues ?? [];
   const errorCount = issues.filter((i) => i.severity === "error").length;
 
+  // Checked as the flow is built, not only when Validate is pressed: a step that is
+  // missing something says so on its own card the moment it is dropped or connected.
+  const liveIssues = useMemo(() => issuesByNode(validateFlow(flowDoc).issues), [flowDoc]);
+
   return (
+    <FlowIssuesProvider value={{ byNode: liveIssues, flashId }}>
     <div ref={wrapperRef} className="fixed inset-0 z-50 flex flex-col bg-white">
       {/* Toolbar */}
       <header className="flex items-center gap-2 border-b border-slate-200 px-2 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4">
@@ -655,7 +681,19 @@ function FlowCanvas({
             </span>
             <ul className="mt-0.5 space-y-0.5">
               {issues.slice(0, 4).map((iss, i) => (
-                <li key={i} className="truncate text-xs">• {iss.message}</li>
+                <li key={i} className="truncate text-xs">
+                  {iss.nodeId ? (
+                    <button
+                      type="button"
+                      onClick={() => focusNode(iss.nodeId!)}
+                      className="text-left underline-offset-2 hover:underline"
+                    >
+                      • {iss.message}
+                    </button>
+                  ) : (
+                    <>• {iss.message}</>
+                  )}
+                </li>
               ))}
               {issues.length > 4 && <li className="text-xs opacity-70">…and {issues.length - 4} more</li>}
             </ul>
@@ -677,7 +715,7 @@ function FlowCanvas({
             className="min-h-0 w-full flex-1 border-r-0"
             onAdd={(kind) => addNode(kind, { x: 260 + Math.random() * 80, y: 140 + Math.random() * 80 })}
           />
-          <CollectedPanel nodes={nodes as never} />
+          <CollectedPanel nodes={nodes as never} onFocus={focusNode} />
         </div>
 
         {/* Phone palette drawer */}
@@ -752,6 +790,7 @@ function FlowCanvas({
 
       <PreviewPanel open={previewOpen} onClose={() => setPreviewOpen(false)} doc={flowDoc} />
     </div>
+    </FlowIssuesProvider>
   );
 }
 

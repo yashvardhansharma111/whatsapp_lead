@@ -22,7 +22,8 @@ const SCORE_LABEL_TEXT: Record<string, string> = {
 };
 
 const SOURCE_TEXT: Record<string, string> = {
-  AI: "Scored by AI", MANUAL: "Added by hand", IMPORT: "Imported", API: "Through the API",
+  AI: "Scored by AI", CHATBOT: "From a chatbot flow", MANUAL: "Added by hand",
+  IMPORT: "Imported", API: "Through the API",
 };
 
 const OUTCOME_TEXT: Record<string, string> = {

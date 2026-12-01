@@ -20,6 +20,7 @@ import type {
   HandoffNodeData,
   QualifyLeadNodeData,
   TagNodeData,
+  CreateLeadNodeData,
   LeadStageNodeData,
   NotifyNodeData,
   MessageNodeData,
@@ -114,6 +115,7 @@ export function PropertiesPanel({
         {node.type === "delay" && <DelayFields data={data as DelayNodeData} set={set} />}
         {node.type === "set_variable" && <SetVariableFields data={data as SetVariableNodeData} set={set} variables={variables} />}
         {node.type === "handoff" && <HandoffFields data={data as HandoffNodeData} set={set} />}
+        {node.type === "create_lead" && <CreateLeadFields data={data as CreateLeadNodeData} set={set} variables={variables} />}
         {node.type === "qualify_lead" && <QualifyLeadFields data={data as QualifyLeadNodeData} set={set} />}
         {node.type === "tag" && <TagFields data={data as TagNodeData} set={set} />}
         {node.type === "lead_stage" && <LeadStageFields data={data as LeadStageNodeData} set={set} />}
@@ -155,9 +157,28 @@ const TRIGGER_LABELS: Record<string, string> = {
   WEBHOOK: "When your custom webhook URL receives a request.",
 };
 
+/** The gaps worth offering. Anything finer is a number nobody can reason about. */
+const RERUN_GAPS = [
+  { minutes: 5,     label: "5 minutes of quiet" },
+  { minutes: 30,    label: "30 minutes of quiet" },
+  { minutes: 60,    label: "1 hour of quiet" },
+  { minutes: 360,   label: "6 hours of quiet" },
+  { minutes: 1440,  label: "1 day of quiet" },
+  { minutes: 4320,  label: "3 days of quiet" },
+  { minutes: 10080, label: "1 week of quiet" },
+  { minutes: 43200, label: "30 days of quiet" },
+];
+
+const RERUN_HINT: Record<string, string> = {
+  always: "The flow starts over on every message that matches, even four sent in a row.",
+  after:  "A reply inside the gap carries on the same enquiry. After the gap, the flow starts from the beginning again — so someone coming back next week about something else is treated as a new enquiry.",
+  once:   "They go through this flow once and never again.",
+};
+
 function StartFields({ data, set }: { data: StartNodeData; set: Setter }) {
   const type = data.triggerType ?? "KEYWORD";
   const keywords = data.keywords ?? [];
+  const rerun = data.rerun ?? "always";
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -178,6 +199,38 @@ function StartFields({ data, set }: { data: StartNodeData; set: Setter }) {
         </select>
         <p className="text-[11px] text-slate-400">{TRIGGER_LABELS[type]}</p>
       </div>
+
+      {/* Whether a second message is the same enquiry or a new one. Only the two
+          message-driven triggers can repeat; the rest fire on an event that happens
+          once by its nature. */}
+      {(type === "KEYWORD" || type === "INBOUND") && (
+        <div className="space-y-2">
+          <span className={labelCls}>Run again for the same customer</span>
+          <select
+            className={inputClass}
+            value={rerun}
+            onChange={(e) => set({ rerun: e.target.value as StartNodeData["rerun"] })}
+          >
+            <option value="always">Every time they message</option>
+            <option value="after">Only after a gap of quiet</option>
+            <option value="once">Only once, ever</option>
+          </select>
+
+          {rerun === "after" && (
+            <select
+              className={inputClass}
+              value={String(data.rerunAfterMinutes ?? 1440)}
+              onChange={(e) => set({ rerunAfterMinutes: Number(e.target.value) })}
+            >
+              {RERUN_GAPS.map((g) => (
+                <option key={g.minutes} value={g.minutes}>{g.label}</option>
+              ))}
+            </select>
+          )}
+
+          <p className="text-[11px] leading-snug text-slate-400">{RERUN_HINT[rerun]}</p>
+        </div>
+      )}
 
       {/* Only a keyword trigger has keywords, and showing the editor for the others
           would imply they are consulted. */}
@@ -1103,6 +1156,54 @@ function TagFields({ data, set }: { data: TagNodeData; set: Setter }) {
   );
 }
 
+function CreateLeadFields({ data, set, variables = [] }: { data: CreateLeadNodeData; set: Setter; variables?: string[] }) {
+  return (
+    <>
+      <Field label="Title for the enquiry" htmlFor="np-lead-title">
+        <input
+          id="np-lead-title"
+          className={inputClass}
+          value={data.title ?? ""}
+          onChange={(e) => set({ title: e.target.value })}
+          placeholder="e.g. {{stream}} enquiry from {{student_name}}"
+        />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          Left empty, the enquiry is titled after the customer and this flow.
+          {variables.length > 0 && ` Available here: ${variables.map((v) => `{{${v}}}`).join(", ")}`}
+        </p>
+      </Field>
+
+      <Field label="Open it in" htmlFor="np-lead-stage">
+        <input
+          id="np-lead-stage"
+          className={inputClass}
+          value={data.stageName ?? ""}
+          onChange={(e) => set({ stageName: e.target.value })}
+          placeholder="e.g. New"
+        />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          A stage name from Settings &rarr; Lead stages. Left empty, it opens in the first stage.
+        </p>
+      </Field>
+
+      <label className="flex cursor-pointer items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={Boolean(data.skipIfOpen)}
+          onChange={(e) => set({ skipIfOpen: e.target.checked })}
+        />
+        <span className="text-xs leading-snug text-slate-600">
+          Skip if they already have an open enquiry
+          <span className="mt-0.5 block text-[11px] text-slate-400">
+            Leave this off when a customer coming back should count as a separate enquiry.
+          </span>
+        </span>
+      </label>
+    </>
+  );
+}
+
 function LeadStageFields({ data, set }: { data: LeadStageNodeData; set: Setter }) {
   return (
     <Field label="Move the lead to" htmlFor="np-stage">
@@ -1114,8 +1215,9 @@ function LeadStageFields({ data, set }: { data: LeadStageNodeData; set: Setter }
         placeholder="e.g. Qualified"
       />
       <p className="mt-1 text-[11px] leading-snug text-slate-400">
-        The stage name as it appears in Settings &rarr; Lead stages. If the contact has no
-        lead yet, one is created.
+        The stage name as it appears in Settings &rarr; Lead stages. This moves an enquiry
+        the customer already has — it does not open one, so put a &ldquo;Create a lead&rdquo;
+        step before it if they might not have one yet.
       </p>
     </Field>
   );

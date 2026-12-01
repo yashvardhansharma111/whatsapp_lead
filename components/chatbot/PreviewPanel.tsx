@@ -54,6 +54,7 @@ function stepToLines(step: Step): ChatLine[] {
     if (a.type === "handoff") return [{ from: "system", text: `👤 Transferred to a person${a.handoff?.department ? ` → ${a.handoff.department}` : ""}` }];
     // Nodes that change records rather than say anything. The preview never runs them,
     // so it reports what they would do.
+    if (a.type === "create_lead")  return [{ from: "system", text: `➕ ${a.effect?.summary ?? "Opens a new enquiry"}` }];
     if (a.type === "qualify_lead") return [{ from: "system", text: `📊 ${a.effect?.summary ?? "Scores the lead"}` }];
     if (a.type === "tag")          return [{ from: "system", text: `🏷 ${a.effect?.summary ?? "Tags the contact"}` }];
     if (a.type === "lead_stage")   return [{ from: "system", text: `📁 ${a.effect?.summary ?? "Moves the lead"}` }];

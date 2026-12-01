@@ -8,6 +8,7 @@ import type {
   HandoffNodeData,
   LeadStageNodeData,
   NotifyNodeData,
+  CreateLeadNodeData,
   QualifyLeadNodeData,
   TagNodeData,
   MenuNodeData,
@@ -79,6 +80,7 @@ export type EngineActionType =
   | "handoff"
   | "template"
   | "menu"
+  | "create_lead"
   | "qualify_lead"
   | "tag"
   | "lead_stage"
@@ -317,6 +319,16 @@ export async function runFlowStep(doc: FlowDocument, opts: RunOptions = {}): Pro
       }
       // The preview runs with no executors, so these report what would happen rather
       // than doing it — nothing here should touch a real contact.
+      case "create_lead": {
+        const d = node.data as CreateLeadNodeData;
+        const where = d.stageName?.trim() ? `into ${d.stageName.trim()}` : "into the first stage";
+        actions.push({
+          type: "create_lead", nodeId: node.id,
+          effect: { summary: `Would open an enquiry ${where}${d.skipIfOpen ? ", unless one is already open" : ""}` },
+        });
+        currentId = nextNodeId(doc, node.id);
+        break;
+      }
       case "qualify_lead": {
         const d = node.data as QualifyLeadNodeData;
         actions.push({

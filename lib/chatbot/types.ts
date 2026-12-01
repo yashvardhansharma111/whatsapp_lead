@@ -19,6 +19,7 @@ export type NodeKind =
   | "delay"
   | "set_variable"
   | "handoff"
+  | "create_lead"
   | "qualify_lead"
   | "tag"
   | "lead_stage"
@@ -36,11 +37,23 @@ export type TriggerType =
   | "LEAD_CLOSED"
   | "WEBHOOK";
 
+/** How often one customer may set the same flow running again. */
+export type FlowRerun = "always" | "once" | "after";
+
 export interface StartNodeData {
   label?: string;
   triggerType?: TriggerType;
   /** Words that set the flow running, when the trigger is KEYWORD. */
   keywords?: string[];
+  /**
+   * "always" re-runs on every matching message, which is what an enquiry bot wants for a
+   * customer coming back next week and the last thing it wants for someone sending four
+   * messages in a row. "after" is the middle ground: a gap of silence counts as a fresh
+   * enquiry, anything sooner is treated as the same one.
+   */
+  rerun?: FlowRerun;
+  /** Minutes of quiet before the same customer may start this flow again. */
+  rerunAfterMinutes?: number;
 }
 
 export interface MessageNodeData {
@@ -266,6 +279,24 @@ export interface NotifyNodeData {
   body?: string;
 }
 
+/**
+ * Opens a new enquiry for the customer the flow is talking to.
+ *
+ * Nothing in a flow could create one before: it could score a lead, move it and tag it,
+ * all of which need a lead to already exist, and none was ever made from a conversation.
+ * So a chatbot that collected a name, a stream and a city left all of it in the thread
+ * and the pipeline stayed empty.
+ */
+export interface CreateLeadNodeData {
+  label?: string;
+  /** The enquiry's title. Takes {{variables}}; falls back to the contact and flow name. */
+  title?: string;
+  /** Pipeline stage to open it in, by name. Defaults to the first stage. */
+  stageName?: string;
+  /** Skip when this customer already has an open enquiry, instead of opening a second. */
+  skipIfOpen?: boolean;
+}
+
 export interface NodeDataMap {
   start: StartNodeData;
   message: MessageNodeData;
@@ -277,6 +308,7 @@ export interface NodeDataMap {
   delay: DelayNodeData;
   set_variable: SetVariableNodeData;
   handoff: HandoffNodeData;
+  create_lead: CreateLeadNodeData;
   qualify_lead: QualifyLeadNodeData;
   tag: TagNodeData;
   lead_stage: LeadStageNodeData;
@@ -342,6 +374,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
   { kind: "delay", label: "Delay", hint: "Wait before continuing", accent: "bg-orange-50 text-orange-700", chip: "bg-orange-100 text-orange-700", creatable: true, hasInput: true, hasOutput: true },
   { kind: "set_variable", label: "Set Variable", hint: "Assign a value to a variable", accent: "bg-teal-50 text-teal-700", chip: "bg-teal-100 text-teal-700", creatable: true, hasInput: true, hasOutput: true },
   { kind: "handoff", label: "Transfer to human", hint: "Hand the conversation to a person", accent: "bg-rose-50 text-rose-700", chip: "bg-rose-100 text-rose-700", creatable: true, hasInput: true, hasOutput: true },
+  { kind: "create_lead", label: "Create a lead", hint: "Open a new enquiry for this customer", accent: "bg-lime-50 text-lime-700", chip: "bg-lime-100 text-lime-700", creatable: true, hasInput: true, hasOutput: true },
   { kind: "qualify_lead", label: "Score the lead", hint: "Grade the conversation and store the result", accent: "bg-lime-50 text-lime-700", chip: "bg-lime-100 text-lime-700", creatable: true, hasInput: true, hasOutput: true },
   { kind: "tag", label: "Tag contact", hint: "Add or remove tags", accent: "bg-pink-50 text-pink-700", chip: "bg-pink-100 text-pink-700", creatable: true, hasInput: true, hasOutput: true },
   { kind: "lead_stage", label: "Move lead stage", hint: "Advance the lead in the pipeline", accent: "bg-purple-50 text-purple-700", chip: "bg-purple-100 text-purple-700", creatable: true, hasInput: true, hasOutput: true },
@@ -394,6 +427,8 @@ export function defaultNodeData<K extends NodeKind>(kind: K): NodeDataMap[K] {
       return { variable: "", value: "" } as NodeDataMap[K];
     case "handoff":
       return { team: "", queue: "", note: "" } as NodeDataMap[K];
+    case "create_lead":
+      return { title: "", stageName: "", skipIfOpen: false } as NodeDataMap[K];
     case "qualify_lead":
       // Named defaults, so the very next condition node can branch without the author
       // first having to invent variable names.

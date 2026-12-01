@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import type { FlowNode } from "@/lib/chatbot/types";
 
 export interface Collected {
+  /** The step itself, so a row can take the author to it. */
+  nodeId: string;
   /** The name the answer is filed under, or null when the step has not been given one. */
   name: string | null;
   /** What the customer is asked, so the row reads as the conversation does. */
@@ -56,12 +58,12 @@ export function collectedBy(nodes: FlowNode[]): Collected[] {
       (typeof d.label === "string" && d.label.trim()) ||
       STEP_LABEL[n.type] || n.type;
 
-    out.push({ name, asks, from: STEP_LABEL[n.type] ?? n.type });
+    out.push({ nodeId: n.id, name, asks, from: STEP_LABEL[n.type] ?? n.type });
   }
   return out;
 }
 
-export function CollectedPanel({ nodes }: { nodes: FlowNode[] }) {
+export function CollectedPanel({ nodes, onFocus }: { nodes: FlowNode[]; onFocus?: (nodeId: string) => void }) {
   const [open, setOpen] = useState(true);
   const rows = collectedBy(nodes);
   if (!rows.length) return null;
@@ -92,7 +94,14 @@ export function CollectedPanel({ nodes }: { nodes: FlowNode[] }) {
         <div className="px-3 pb-3">
           <ul className="space-y-1.5">
             {rows.map((r, i) => (
-              <li key={i} className="rounded-lg bg-slate-50 px-2.5 py-2">
+              <li key={i}>
+                {/* Naming a step in a sentence left the author to find it among a dozen
+                    cards. The row is the way there. */}
+                <button
+                  type="button"
+                  onClick={() => onFocus?.(r.nodeId)}
+                  className="w-full rounded-lg bg-slate-50 px-2.5 py-2 text-left transition hover:bg-slate-100"
+                >
                 <p className="truncate text-xs text-slate-700" title={r.asks}>{r.asks}</p>
                 {r.name ? (
                   <p className="mt-0.5 text-[11px] text-slate-500">
@@ -104,6 +113,7 @@ export function CollectedPanel({ nodes }: { nodes: FlowNode[] }) {
                     No name, so this answer is used once and then thrown away.
                   </p>
                 )}
+                </button>
               </li>
             ))}
           </ul>
