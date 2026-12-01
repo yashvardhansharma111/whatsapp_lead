@@ -34,6 +34,7 @@ import {
 } from "@/hooks/useWhatsAppConnection";
 import { cn } from "@/lib/utils";
 import { CallingToggle } from "@/components/calls/CallingToggle";
+import { CatalogueToggle } from "./CatalogueToggle";
 
 // ─── FB SDK type declarations ─────────────────────────────────────────────────
 declare global {
@@ -445,6 +446,7 @@ function IntegrationCard({
           )}
 
           {integration.isActive && <CallingToggle integrationId={integration.id} />}
+          {integration.isActive && <CatalogueToggle integrationId={integration.id} />}
 
           <dl className="mt-3 grid gap-x-4 gap-y-3 rounded-lg border border-slate-200 bg-white px-3 py-3 sm:grid-cols-2 lg:grid-cols-3">
             <DetailRow label="WABA ID" value={maskId(integration.whatsappBusinessId)} mono />

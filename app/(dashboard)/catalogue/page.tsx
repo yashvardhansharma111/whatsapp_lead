@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Package, Search, Unlink } from "lucide-react";
-import { Button, Card, EmptyState, PageHeader, Skeleton, inputClass } from "@/components/ui";
-import { useToast } from "@/components/ui/toast";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Package, Search, Settings2 } from "lucide-react";
+import { Card, EmptyState, PageHeader, Skeleton, inputClass } from "@/components/ui";
 import { useNumberFilter } from "@/hooks/useWhatsAppNumbers";
 import { cn } from "@/lib/utils";
 
@@ -37,14 +37,13 @@ async function readJson<T>(res: Response, fallback: string): Promise<T> {
  * The WhatsApp product catalogue.
  *
  * Products are read from Meta's Commerce Manager rather than kept here, so this page
- * shows what customers would actually be shown. What it adds is the connection itself —
- * pointing a number at a catalogue, and seeing at a glance which numbers have one.
+ * shows what customers would actually be shown, and which of your numbers can show them.
+ *
+ * Connecting a number is not done here. It is one switch on the number's own card in
+ * Settings, beside the number itself — this page used to ask for a Catalogue ID typed out
+ * of Commerce Manager, which is a thing most people cannot find and should not have to.
  */
 export default function CataloguePage() {
-  const { showToast } = useToast();
-  const queryClient = useQueryClient();
-
-  const [catalogId, setCatalogId] = useState("");
   const [search, setSearch] = useState("");
 
   const { data: numbers = [], isLoading } = useQuery<NumberStatus[]>({
@@ -72,32 +71,6 @@ export default function CataloguePage() {
         "Couldn't read the catalogue",
       );
     },
-  });
-
-  const connect = useMutation({
-    mutationFn: async (integrationId: string) =>
-      readJson(await fetch("/api/catalogue/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogId: catalogId.trim(), integrationId }),
-      }), "Couldn't connect the catalogue"),
-    onSuccess: () => {
-      setCatalogId("");
-      queryClient.invalidateQueries({ queryKey: ["catalogue-status"] });
-      showToast("Catalogue connected.", "success");
-    },
-    onError: (e: Error) => showToast(e.message, "error"),
-  });
-
-  const disconnect = useMutation({
-    mutationFn: async (integrationId: string) =>
-      readJson(await fetch(`/api/catalogue/connect?integrationId=${integrationId}`, { method: "DELETE" }),
-        "Couldn't disconnect"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["catalogue-status"] });
-      showToast("Catalogue disconnected. The products themselves are untouched.", "success");
-    },
-    onError: (e: Error) => showToast(e.message, "error"),
   });
 
   return (
@@ -132,36 +105,25 @@ export default function CataloguePage() {
                     {n.connected ? `Catalogue ${n.catalogId}` : "No catalogue connected"}
                   </p>
                 </div>
-                {n.connected ? (
-                  <Button variant="secondary" onClick={() => disconnect.mutate(n.id)} disabled={disconnect.isPending}>
-                    <Unlink className="h-4 w-4" />
-                    Disconnect
-                  </Button>
-                ) : (
-                  <div className="flex gap-2">
-                    <input
-                      value={catalogId}
-                      onChange={(e) => setCatalogId(e.target.value)}
-                      placeholder="Catalogue ID from Commerce Manager"
-                      className={cn(inputClass, "w-64")}
-                    />
-                    <Button
-                      onClick={() => connect.mutate(n.id)}
-                      disabled={!catalogId.trim() || connect.isPending}
-                    >
-                      <Link2 className="h-4 w-4" />
-                      Connect
-                    </Button>
-                  </div>
-                )}
+                {/* Connecting happens on the number's own card in Settings, next to the
+                    number, its calling and its credentials. It used to happen here, from
+                    a box asking for a Catalogue ID out of Commerce Manager — a number an
+                    ordinary business owner has no way to produce. */}
+                <Link
+                  href="/settings?tab=whatsapp"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300"
+                >
+                  <Settings2 className="h-3.5 w-3.5" aria-hidden />
+                  {n.connected ? "Change" : "Switch it on"}
+                </Link>
               </div>
             ))}
           </div>
         )}
         <p className="mt-3 text-xs text-slate-500">
-          The catalogue is created and its products managed in Meta Commerce Manager. We
-          check the ID with Meta before saving it, so a mistyped one is refused here
-          rather than turning up later as an empty list.
+          Products are created and managed in Meta Commerce Manager. Switching a number on
+          happens in <b>Settings &rarr; WhatsApp numbers</b>: open the number and turn on
+          Product catalogue. Nothing to type — we ask Meta which catalogue the account has.
         </p>
       </Card>
 
