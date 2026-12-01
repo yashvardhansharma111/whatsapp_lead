@@ -66,6 +66,9 @@ const LIMITS: { key: keyof AdminPlan; label: string }[] = [
   { key: "maxCampaigns", label: "Campaigns" },
   { key: "maxFlows", label: "Chatbot flows" },
   { key: "maxKnowledgeDocs", label: "Knowledge base docs" },
+  // The one allowance with no field at all: a plan could be sold with AI switched on
+  // and an allowance of zero, which reads to the customer as AI that does not work.
+  { key: "aiCredits", label: "AI replies / month" },
   { key: "maxTemplates", label: "Message templates" },
   { key: "maxQuickReplies", label: "Quick replies" },
   { key: "maxCampaignRecipients", label: "Recipients / campaign" },

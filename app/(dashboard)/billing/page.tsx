@@ -22,6 +22,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { AiCreditsCard } from "@/components/billing/AiCreditsCard";
 import { cn, formatCompact, formatCurrency, formatDate } from "@/lib/utils";
 import {
   type BillingSummary,
@@ -246,6 +247,11 @@ export default function BillingPage() {
               <UsageCard metric={data.usage.ai} />
             </div>
           )}
+
+          {/* What is left of the AI allowance, and how to buy more when it runs out.
+              Running out used to be a dead end: the guard refused the request and there
+              was nowhere to go from there. */}
+          <AiCreditsCard />
 
           {/* Invoices */}
           <Card className="overflow-hidden">
