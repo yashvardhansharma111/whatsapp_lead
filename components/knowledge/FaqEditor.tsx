@@ -24,6 +24,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   AlertCircle,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   PencilLine,
   Plus,
@@ -74,6 +76,15 @@ const BATCH_SIZES = [3, 5, 8] as const;
 const DEFAULT_BATCH = 5;
 
 /**
+ * Rows per page.
+ *
+ * A curated list runs to twenty or thirty, each row being a question, an answer and a
+ * line of intent buttons — so the whole thing is several screens of scrolling, and the
+ * controls that act on it are at the bottom of all of it.
+ */
+const PAGE_SIZE = 10;
+
+/**
  * useLayoutEffect on the client, useEffect on the server.
  *
  * These pages are server-rendered on request, and React warns that
@@ -119,6 +130,15 @@ function AutoTextarea({
   );
 }
 
+const answeredCount = (list: DocFaq[]) => list.filter((row) => row.answer?.trim()).length;
+
+/** Whether `incoming` would lose work that `current` already has on screen. */
+function isRegression(incoming: DocFaq[], current: DocFaq[]): boolean {
+  if (current.length === 0) return false;
+  if (incoming.length < current.length) return true;
+  return answeredCount(incoming) < answeredCount(current);
+}
+
 export function FaqEditor({
   faqs,
   seedKey,
@@ -141,14 +161,23 @@ export function FaqEditor({
   const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  /** Rows ticked for a bulk action, by index. */
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
 
   // Re-seed only when the server copy actually changed AND the user has nothing
   // in flight. A refetch landing mid-edit must not overwrite what is being typed.
   const [seenKey, setSeenKey] = useState(seedKey);
   if (seedKey !== seenKey && !dirty && !running && busyIndex === null) {
     setSeenKey(seedKey);
-    setRows(faqs);
-    setStyle(storedStyle);
+    // And only when it is not a step backwards. Answering a row writes the whole list, so
+    // a run of five fires five refetches and the one that resolves last is not
+    // necessarily the newest — taking it on trust put a half-answered list back on screen
+    // and left reloading the page as the only way to see the real one.
+    if (!isRegression(faqs, rows)) {
+      setRows(faqs);
+      setStyle(storedStyle);
+    }
   }
 
   // Read by the generation loop between rows. A ref, not state: the loop is
@@ -172,19 +201,23 @@ export function FaqEditor({
    * before it — and the point of the feature is to watch them appear in order
    * anyway.
    */
-  const answerFrom = useCallback(
-    async (list: DocFaq[], startAt: number) => {
+  const answerThese = useCallback(
+    async (list: DocFaq[], indices: number[], { skipAnswered = true } = {}) => {
       cancelled.current = false;
       setRunning(true);
       setError(null);
 
       let working = list;
       try {
-        for (let i = startAt; i < working.length; i++) {
+        for (const i of indices) {
           if (cancelled.current) break;
-          if (working[i].answer) continue;
+          if (!working[i]) continue;
+          if (skipAnswered && working[i].answer) continue;
 
           setBusyIndex(i);
+          // A run started on page one walks into page two; following it is the difference
+          // between watching answers land and watching a list that looks untouched.
+          setPage(Math.floor(i / PAGE_SIZE));
           const answered = await answerQuestion(i, working, style);
           working = working.map((row, j) => (j === i ? answered : row));
           setRows(working);
@@ -200,6 +233,15 @@ export function FaqEditor({
       }
     },
     [answerQuestion, style],
+  );
+
+  const answerFrom = useCallback(
+    (list: DocFaq[], startAt: number) => {
+      const indices = [];
+      for (let i = startAt; i < list.length; i++) indices.push(i);
+      return answerThese(list, indices);
+    },
+    [answerThese],
   );
 
   /**
@@ -218,8 +260,20 @@ export function FaqEditor({
       // Appended, never replacing. Someone asking for more questions on a list
       // they have already curated is topping it up, not starting over.
       const added: DocFaq[] = questions.map((question) => ({ question, answer: "" }));
+      if (added.length === 0) {
+        setError("Nothing new came back — the document may have no more to ask about.");
+        setRunning(false);
+        return;
+      }
       const next = [...rows, ...added];
       setRows(next);
+      // New questions land at the end of the list, which on a long one is a page nobody
+      // is looking at.
+      setPage(Math.floor(rows.length / PAGE_SIZE));
+      // Until each one is answered it exists only here. Without this a run that was
+      // stopped, or that failed part-way, left questions on screen with no Save button
+      // and no trace on the server — so they vanished on the next refresh.
+      setDirty(true);
       setRunning(false);
       await answerFrom(next, rows.length);
     } catch (e) {
@@ -268,6 +322,22 @@ export function FaqEditor({
     setDirty(true);
   }, []);
 
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage  = Math.min(page, pageCount - 1);
+  const pageStart = safePage * PAGE_SIZE;
+  const visible   = rows.slice(pageStart, pageStart + PAGE_SIZE);
+
+  const togglePick = useCallback((index: number, on: boolean) => {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(index); else next.delete(index);
+      return next;
+    });
+  }, []);
+
+  const pickedOnPage = visible.filter((_, i) => picked.has(pageStart + i)).length;
+  const allPagePicked = visible.length > 0 && pickedOnPage === visible.length;
+
   const busy = running || saving || busyIndex !== null;
 
   return (
@@ -286,8 +356,77 @@ export function FaqEditor({
         </p>
       )}
 
+      {/* Acting on several rows at once. A list of thirty is curated in passes — delete
+          the six that missed the point, re-answer the four that came out thin — and doing
+          that a row at a time is the same click thirty times. */}
+      {rows.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+            <input
+              type="checkbox"
+              checked={allPagePicked}
+              disabled={disabled || busy}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setPicked((current) => {
+                  const next = new Set(current);
+                  visible.forEach((_, i) => {
+                    if (on) next.add(pageStart + i); else next.delete(pageStart + i);
+                  });
+                  return next;
+                });
+              }}
+              className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+            />
+            {picked.size > 0 ? `${picked.size} selected` : "Select all on this page"}
+          </label>
+
+          {picked.size > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => {
+                  const indices = [...picked].sort((a, b) => a - b);
+                  // Cleared first so the run does not skip them as already answered.
+                  const cleared = rows.map((row, i) => (picked.has(i) ? { ...row, answer: "" } : row));
+                  setRows(cleared);
+                  setPicked(new Set());
+                  void answerThese(cleared, indices, { skipAnswered: false });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Re-answer
+              </button>
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => {
+                  setRows((current) => current.filter((_, i) => !picked.has(i)));
+                  setPicked(new Set());
+                  setDirty(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setPicked(new Set())}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-white"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <ol className="space-y-3">
-        {rows.map((row, index) => {
+        {visible.map((row, offset) => {
+          const index = pageStart + offset;
           const answering = busyIndex === index;
           return (
             <li
@@ -298,9 +437,19 @@ export function FaqEditor({
               )}
             >
               <div className="flex items-start gap-3">
-                <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500">
-                  {index + 1}
-                </span>
+                <label className="mt-1 flex shrink-0 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={picked.has(index)}
+                    disabled={disabled || busy}
+                    onChange={(e) => togglePick(index, e.target.checked)}
+                    aria-label={`Select question ${index + 1}`}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                  />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500">
+                    {index + 1}
+                  </span>
+                </label>
 
                 {/* min-w-0 so a long unbroken question shrinks instead of pushing
                     the buttons off the row — the flex default would let it. */}
@@ -398,9 +547,25 @@ export function FaqEditor({
                   </p>
                 ) : row.answer ? (
                   <>
-                    <p className="border-l-2 border-slate-100 pl-3 text-sm leading-relaxed text-slate-600">
-                      {row.answer}
-                    </p>
+                    {/* Editable, like the question above it. The model gets the gist right
+                        and a detail wrong, and the fix is a word — which used to mean
+                        re-answering the whole thing and hoping, because this was a
+                        paragraph of text with no way in. */}
+                    <AutoTextarea
+                      value={row.answer}
+                      disabled={disabled || busy}
+                      aria-label={`Answer to question ${index + 1}`}
+                      onChange={(e) => {
+                        patch(index, { answer: e.target.value, edited: true });
+                        setDirty(true);
+                      }}
+                      className={cn(
+                        "w-full border-l-2 border-slate-100 bg-transparent py-0.5 pl-3 pr-2",
+                        "text-sm leading-relaxed text-slate-600 outline-none",
+                        "hover:border-l-slate-300 focus:border-l-emerald-500 focus:bg-emerald-50/20",
+                        "disabled:opacity-60",
+                      )}
+                    />
                     {showSources && row.source && (
                       <p className="mt-1.5 pl-3 text-xs text-slate-400">from {row.source}</p>
                     )}
@@ -415,6 +580,51 @@ export function FaqEditor({
           );
         })}
       </ol>
+
+      {pageCount > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <p className="text-xs text-slate-500 tabular-nums">
+            {pageStart + 1}–{Math.min(rows.length, pageStart + PAGE_SIZE)} of {rows.length}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={safePage === 0}
+              onClick={() => setPage(safePage - 1)}
+              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            {Array.from({ length: pageCount }).map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Page ${i + 1}`}
+                aria-current={i === safePage ? "page" : undefined}
+                onClick={() => setPage(i)}
+                className={cn(
+                  "min-w-8 rounded-lg px-2 py-1 text-xs font-medium tabular-nums transition",
+                  i === safePage
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:bg-slate-100",
+                )}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage(safePage + 1)}
+              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {visibleError && (
         <p className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
