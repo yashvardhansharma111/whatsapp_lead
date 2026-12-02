@@ -639,9 +639,19 @@ function FlowCanvas({
             <Play className="h-4 w-4" />
             <span className="hidden sm:inline">Test</span>
           </Button>
-          <Button variant="secondary" size="sm" aria-label="Save" onClick={() => void saveNow()} disabled={!dirty || autosave.isPending}>
-            <Save className="h-4 w-4" />
-            <span className="hidden sm:inline">Save</span>
+          {/* A greyed-out "Save" reads as a broken button, and it is the single most
+              reported thing on this screen — the canvas autosaves, so there is usually
+              nothing to save, and saying "Saved" is the honest version of that. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={dirty ? "Save" : "Everything is saved"}
+            title={dirty ? "Save now" : "Everything is saved — the canvas saves itself as you work"}
+            onClick={() => void saveNow()}
+            disabled={!dirty || autosave.isPending}
+          >
+            {dirty ? <Save className="h-4 w-4" /> : <Check className="h-4 w-4 text-emerald-600" />}
+            <span className="hidden sm:inline">{dirty ? "Save" : "Saved"}</span>
           </Button>
           <Button variant="secondary" size="sm" aria-label="Validate" onClick={runValidation} disabled={validateMutation.isPending}>
             {validateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

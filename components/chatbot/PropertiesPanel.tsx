@@ -542,6 +542,26 @@ function MenuFields({ data, set, variables = [] }: { data: MenuNodeData; set: Se
         <VariableChips variables={variables} onInsert={(t) => set({ prompt: `${data.prompt ?? ""}${t}` })} />
       </div>
 
+      {/* The one field the panel on the left keeps asking for and this form never had.
+          "What this flow records" warned that the choice was thrown away, and there was
+          nowhere at all to name it — so filling in the message above the options looked
+          like the fix and changed nothing. */}
+      <Field label="Save the choice as" htmlFor="np-menu-saveas">
+        <input
+          id="np-menu-saveas"
+          className={cn(inputClass, "h-9 font-mono text-sm")}
+          value={data.saveAs ?? ""}
+          onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })}
+          placeholder="stream"
+        />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          What the customer picked is kept under this name — a column in{" "}
+          <b>Chatbot &rarr; Export responses</b>, and{" "}
+          <span className="font-mono">{"{{"}{data.saveAs || "stream"}{"}}"}</span> in a later
+          message. Left empty, the choice decides the branch and is then thrown away.
+        </p>
+      </Field>
+
       <div>
         <span className={labelCls}>Small print under the options (optional)</span>
         <input

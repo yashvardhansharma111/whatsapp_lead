@@ -28,6 +28,7 @@ export interface ValidationIssue {
     | "menu_too_many_options"
     | "menu_option_unwired"
     | "menu_no_prompt"
+    | "menu_no_name"
     | "dead_end"
     | "tag_no_tags"
     | "stage_not_chosen"
@@ -213,6 +214,7 @@ export function validateFlow(doc: FlowDocument): ValidationResult {
     if (node.type === "menu") {
       const d = node.data as {
         prompt?: string;
+        saveAs?: string;
         options?: { id?: string; label?: string }[];
         showBack?: boolean;
         showHome?: boolean;
@@ -222,6 +224,11 @@ export function validateFlow(doc: FlowDocument): ValidationResult {
 
       if (options.length === 0) {
         issues.push({ code: "menu_no_options", severity: "error", message: `Menu "${labelOf(node)}" has no options.`, nodeId: node.id });
+      }
+      if (!d.saveAs?.trim()) {
+        // A warning, not an error: a menu that only branches is a legitimate menu. But
+        // the answer is thrown away, and that is worth saying on the card.
+        issues.push({ code: "menu_no_name", severity: "warning", message: `Menu "${labelOf(node)}" does not save what the customer picked, so the answer is used once and thrown away.`, nodeId: node.id });
       }
       if (!d.prompt?.trim()) {
         // A warning, not an error. The menu still sends with a default prompt —
