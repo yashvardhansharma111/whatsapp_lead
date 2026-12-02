@@ -953,6 +953,23 @@ function ApiFields({ data, set }: { data: ApiNodeData; set: Setter }) {
       )}
       <Field label="Save response as" htmlFor="np-saveas">
         <input id="np-saveas" className={inputClass} value={data.saveAs ?? ""} onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })} placeholder="apiResult" />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          Use it in a later message as{" "}
+          <span className="font-mono">{"{{"}{data.saveAs || "apiResult"}{"}}"}</span>.
+        </p>
+      </Field>
+      <Field label="Take this field from the response (optional)" htmlFor="np-pick">
+        <input
+          id="np-pick"
+          className={cn(inputClass, "font-mono text-sm")}
+          value={data.pick ?? ""}
+          onChange={(e) => set({ pick: e.target.value })}
+          placeholder="token"
+        />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          A field name, or a path like <span className="font-mono">data.token</span>. Left
+          empty the whole response is saved, which in a message reads as raw JSON.
+        </p>
       </Field>
       <Field label="Timeout (seconds)" htmlFor="np-timeout">
         <input id="np-timeout" type="number" min={1} className={inputClass} value={data.timeout ?? 15} onChange={(e) => set({ timeout: Number(e.target.value) })} />
