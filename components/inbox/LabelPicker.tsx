@@ -5,10 +5,18 @@
 // It lived inside the chat's actions menu, which meant the right-hand panel could list
 // a contact's labels and offer no way to change them — the one place someone reads them
 // is the one place they could not be edited.
+//
+// It also used to make new labels on the spot, and that is what has been taken out.
+// Labels are a shared, closed set: segments filter on them, campaigns target them, and
+// the chatbot's tag step refuses to invent one. An agent typing "Hot " in a chat window
+// creates a second label nobody else uses, and the list grows a long tail of near
+// duplicates that quietly splits every report built on it. They are made once, on
+// Settings → Labels, and chosen here.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, Loader2 } from "lucide-react";
+import { CheckCircle, Loader2, Search, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contactTags, type InboxConversation } from "./ConversationList";
 
@@ -26,11 +34,10 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * Put labels on the contact, or make one on the spot.
+ * Choose which of the workspace's labels are on this contact.
  *
- * The right-hand panel listed a contact's labels and stopped there, so labelling
- * someone from the inbox meant leaving it for the Contacts screen. Labels are set by
- * name, which is also how the Contacts screen sets them.
+ * As many as apply — each row toggles on its own and the whole set is written back, so
+ * the contact ends up with exactly what is ticked.
  */
 export function LabelPicker({
   conversation,
@@ -41,7 +48,7 @@ export function LabelPicker({
 }) {
   const qc = useQueryClient();
   const contactId = conversation.contact?.id ?? null;
-  const [fresh, setFresh] = useState("");
+  const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
   const { data: labels = [], isLoading } = useQuery({
@@ -50,6 +57,14 @@ export function LabelPicker({
   });
 
   const on = new Set(contactTags(conversation.contact).map((t) => t.name));
+
+  // A workspace that labels properly has dozens, and scrolling a list to find one is
+  // slower than typing three letters of it.
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return labels;
+    return labels.filter((l) => l.name.toLowerCase().includes(q));
+  }, [labels, search]);
 
   const write = async (names: string[], marker: string) => {
     if (!contactId) return;
@@ -72,44 +87,53 @@ export function LabelPicker({
   const toggle = (name: string) =>
     write(on.has(name) ? [...on].filter((n) => n !== name) : [...on, name], name);
 
-  const create = async () => {
-    const name = fresh.trim();
-    if (!name) return;
-    setBusy(name);
-    onError(null);
-    try {
-      await api("/api/tags", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, color: "#6366f1" }),
-      });
-      await qc.invalidateQueries({ queryKey: ["tags"] });
-      setFresh("");
-      await write([...on, name], name);
-    } catch (e) {
-      onError(e instanceof Error ? e.message : "Couldn't create that label");
-      setBusy(null);
-    }
-  };
-
   if (!contactId) {
     return <p className="px-3 py-4 text-xs text-slate-500">This chat has no contact to label.</p>;
   }
 
   return (
     <div className="p-3">
+      {labels.length > 6 && (
+        <div className="relative mb-2">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Find a label…"
+            aria-label="Find a label"
+            className="w-full rounded-lg border border-slate-200 py-1.5 pl-8 pr-2.5 text-[13px] outline-none transition focus:border-slate-400"
+          />
+        </div>
+      )}
+
       {isLoading ? (
         <p className="py-3 text-xs text-slate-400">Loading labels…</p>
       ) : labels.length === 0 ? (
-        <p className="pb-2 text-xs text-slate-500">No labels yet. Make the first one below.</p>
+        <div className="py-2">
+          <p className="text-xs text-slate-500">
+            No labels in this workspace yet. They are made once and then used everywhere —
+            on segments, on campaigns and by the chatbot.
+          </p>
+          <Link
+            href="/settings?tab=labels"
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:underline"
+          >
+            <Settings2 className="h-3.5 w-3.5" aria-hidden />
+            Set up labels
+          </Link>
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="py-3 text-xs text-slate-500">Nothing matches &ldquo;{search.trim()}&rdquo;.</p>
       ) : (
         <ul className="scrollbar-slim max-h-56 space-y-0.5 overflow-y-auto">
-          {labels.map((l) => {
+          {shown.map((l) => {
             const active = on.has(l.name);
             return (
               <li key={l.id}>
                 <button
                   type="button"
+                  role="checkbox"
+                  aria-checked={active}
                   disabled={busy !== null}
                   onClick={() => void toggle(l.name)}
                   className={cn(
@@ -135,24 +159,21 @@ export function LabelPicker({
         </ul>
       )}
 
-      <div className="mt-2 flex gap-1.5 border-t border-slate-100 pt-2">
-        <input
-          id="chat-new-label"
-          value={fresh}
-          onChange={(e) => setFresh(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void create(); } }}
-          placeholder="New label…"
-          className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[13px] outline-none transition focus:border-slate-400"
-        />
-        <button
-          type="button"
-          onClick={() => void create()}
-          disabled={!fresh.trim() || busy !== null}
-          className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
-        >
-          Add
-        </button>
-      </div>
+      {labels.length > 0 && (
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+          <span className="text-[11px] text-slate-400">
+            {on.size > 0 ? `${on.size} on this contact` : "Tick as many as apply"}
+          </span>
+          {/* Where a new one is made. Said plainly rather than left for someone to look
+              for the text box that used to be here. */}
+          <Link
+            href="/settings?tab=labels"
+            className="shrink-0 text-[11px] font-medium text-slate-500 transition hover:text-slate-800 hover:underline"
+          >
+            Manage labels
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
