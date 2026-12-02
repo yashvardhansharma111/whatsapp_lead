@@ -4,13 +4,12 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
-  Building2, MessageSquare, Bell, KanbanSquare,
+  Building2, Bell, KanbanSquare,
   Zap, Webhook, DollarSign, BellOff, ChevronRight, Users, Tag,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { GeneralTab } from "@/components/settings/GeneralTab";
 import { LabelsTab } from "@/components/settings/LabelsTab";
-import { WhatsAppTab } from "@/components/settings/WhatsAppTab";
 import { NotificationsTab } from "@/components/settings/NotificationsTab";
 import { LeadStagesTab } from "@/components/settings/LeadStagesTab";
 import { QuickRepliesTab } from "@/components/settings/QuickRepliesTab";
@@ -63,7 +62,6 @@ const TAB_GROUPS: { section: string | null; tabs: TabDef[] }[] = [
   {
     section: "Channel",
     tabs: [
-      { key: "whatsapp",      label: "WhatsApp numbers", icon: MessageSquare, permission: "settings.manage" },
       { key: "quick-replies", label: "Quick replies",    icon: Zap,           permission: "campaigns.view" },
       { key: "opt-out",       label: "Opt-out manager",  icon: BellOff,       permission: "settings.manage" },
     ],
@@ -99,7 +97,7 @@ function SettingsPageInner() {
   const [tab, setTab] = useState<TabKey>(useSearchParams().get("tab") ?? "notifications");
 
   function canSee(t: TabDef): boolean {
-    if (isReseller && ["pipeline", "departments", "whatsapp", "quick-replies", "notifications"].includes(t.key)) return false;
+    if (isReseller && ["pipeline", "departments", "quick-replies", "notifications"].includes(t.key)) return false;
     // What a message costs only means something where messages are paid for out of a
     // wallet. With top-ups switched off, a page of per-message prices is a price list
     // for something nobody is being charged for.
@@ -194,7 +192,6 @@ function SettingsPageInner() {
           {activeTab === "general"       && <GeneralTab />}
           {activeTab === "pipeline"      && <LeadStagesTab />}
           {activeTab === "departments"   && <DepartmentsTab />}
-          {activeTab === "whatsapp"      && <WhatsAppTab />}
           {activeTab === "quick-replies" && <QuickRepliesTab />}
           {activeTab === "opt-out"       && <OptOutTab />}
           {activeTab === "webhooks"      && <WebhooksTab />}

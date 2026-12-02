@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkles,
   Reply,
   MessageSquareQuote,
-  Clock4,
   RotateCcw,
   Save,
   FlaskConical,
@@ -59,25 +60,6 @@ const MODELS = [
 ];
 
 const PERSONALITIES = ["Professional", "Friendly", "Concise", "Consultative"];
-
-const TIMEZONES = [
-  "Asia/Kolkata",
-  "Asia/Dubai",
-  "Asia/Singapore",
-  "Europe/London",
-  "America/New_York",
-  "America/Los_Angeles",
-];
-
-const WEEKDAYS = [
-  { value: 1, label: "M", full: "Monday" },
-  { value: 2, label: "T", full: "Tuesday" },
-  { value: 3, label: "W", full: "Wednesday" },
-  { value: 4, label: "T", full: "Thursday" },
-  { value: 5, label: "F", full: "Friday" },
-  { value: 6, label: "S", full: "Saturday" },
-  { value: 0, label: "S", full: "Sunday" },
-];
 
 // The free-text prompt is now *additional* instructions — everything it used to have to say about
 // language, length and fallback is a mandatory field in the Initial Instructions card above it, so
@@ -199,10 +181,6 @@ const INITIAL = {
   personality: PERSONALITIES[0],
   systemPrompt: DEFAULT_PROMPT,
   instructions: DEFAULT_INSTRUCTIONS as AiInstructions,
-  timezone: "Asia/Kolkata",
-  startTime: "09:00",
-  endTime: "18:00",
-  businessDays: [1, 2, 3, 4, 5],
   offHoursMessage:
     "Thanks for reaching out! Our team is offline right now — we'll reply first thing during business hours.",
 };
@@ -225,22 +203,6 @@ export default function AISettingsPage() {
         aiSystemPrompt: string | null; offHoursMessage: string | null;
         aiInstructions: unknown; businessName: string | null;
         provider: "openrouter" | "groq"; defaultModel: string;
-      };
-    },
-  });
-
-  // Load business-hours fields (timezone, start/end, days) from the general settings endpoint.
-  const { data: generalData } = useQuery({
-    queryKey: ["settings-general-hours"],
-    queryFn: async () => {
-      const r = await fetch("/api/nest/settings");
-      const j = await r.json();
-      const d = j.data as Record<string, unknown> | undefined;
-      return {
-        timezone: typeof d?.timezone === "string" ? d.timezone : null,
-        businessHoursStart: typeof d?.businessHoursStart === "string" ? d.businessHoursStart : null,
-        businessHoursEnd: typeof d?.businessHoursEnd === "string" ? d.businessHoursEnd : null,
-        businessDays: Array.isArray(d?.businessDays) ? (d!.businessDays as number[]) : null,
       };
     },
   });
@@ -274,19 +236,6 @@ export default function AISettingsPage() {
     }));
   }
 
-  const [seededHours, setSeededHours] = useState(false);
-  if (generalData && !seededHours) {
-    console.log("[AI-SETTINGS] seeding general/hours data from server:", JSON.stringify(generalData));
-    setSeededHours(true);
-    setForm((f) => ({
-      ...f,
-      timezone: generalData.timezone ?? f.timezone,
-      startTime: generalData.businessHoursStart ?? f.startTime,
-      endTime: generalData.businessHoursEnd ?? f.endTime,
-      businessDays: generalData.businessDays ?? f.businessDays,
-    }));
-  }
-
   // Include a saved-but-unlisted model so the dropdown still shows it.
   const modelOptions =
     form.model && !MODELS.some((m) => m.value === form.model)
@@ -299,7 +248,7 @@ export default function AISettingsPage() {
 
   // Snapshot of everything the server currently holds — used for dirty detection and Reset.
   const savedSnapshot =
-    aiData && generalData
+    aiData
       ? {
           aiEnabled: aiData.aiEnabled,
           model: aiData.aiModel?.includes("/") ? aiData.aiModel : "",
@@ -312,10 +261,6 @@ export default function AISettingsPage() {
           systemPrompt: aiData.aiSystemPrompt ?? INITIAL.systemPrompt,
           instructions: parseInstructions(aiData.aiInstructions) ?? INITIAL.instructions,
           offHoursMessage: aiData.offHoursMessage ?? INITIAL.offHoursMessage,
-          timezone: generalData.timezone ?? INITIAL.timezone,
-          startTime: generalData.businessHoursStart ?? INITIAL.startTime,
-          endTime: generalData.businessHoursEnd ?? INITIAL.endTime,
-          businessDays: generalData.businessDays ?? INITIAL.businessDays,
         }
       : null;
 
@@ -330,11 +275,7 @@ export default function AISettingsPage() {
       form.memoryMinutes !== savedSnapshot.memoryMinutes ||
       form.systemPrompt !== savedSnapshot.systemPrompt ||
       JSON.stringify(form.instructions) !== JSON.stringify(savedSnapshot.instructions) ||
-      form.offHoursMessage !== savedSnapshot.offHoursMessage ||
-      form.timezone !== savedSnapshot.timezone ||
-      form.startTime !== savedSnapshot.startTime ||
-      form.endTime !== savedSnapshot.endTime ||
-      JSON.stringify(form.businessDays) !== JSON.stringify(savedSnapshot.businessDays)
+      form.offHoursMessage !== savedSnapshot.offHoursMessage
     : false;
 
   // Every instruction field is mandatory, so this is checked here and again in the PATCH route.
@@ -372,44 +313,22 @@ export default function AISettingsPage() {
         aiInstructions: form.instructions,
         offHoursMessage: form.offHoursMessage,
       };
-      const hoursPayload = {
-        timezone: form.timezone,
-        businessHoursStart: form.startTime,
-        businessHoursEnd: form.endTime,
-        businessDays: form.businessDays,
-      };
-      console.log("[AI-SETTINGS] PATCH /api/nest/settings/ai payload:", JSON.stringify(aiPayload));
-      console.log("[AI-SETTINGS] PATCH /api/nest/settings payload:", JSON.stringify(hoursPayload));
-      const [r1, r2] = await Promise.all([
-        fetch("/api/nest/settings/ai", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(aiPayload),
-        }),
-        fetch("/api/nest/settings", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(hoursPayload),
-        }),
-      ]);
-      console.log("[AI-SETTINGS] /api/nest/settings/ai status:", r1.status, "| /api/nest/settings status:", r2.status);
-      if (!r1.ok) { const j = await r1.json(); console.error("[AI-SETTINGS] /api/nest/settings/ai error:", j); throw new Error(j.message ?? j.error ?? "Save failed"); }
-      if (!r2.ok) { const j = await r2.json(); console.error("[AI-SETTINGS] /api/nest/settings error:", j); throw new Error(j.message ?? j.error ?? "Failed to save business hours"); }
-      console.log("[AI-SETTINGS] save success");
+      // One endpoint now. The second PATCH existed only to carry the business hours,
+      // which are set on Settings → Business profile beside the timezone they are read in.
+      const res = await fetch("/api/nest/settings/ai", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(aiPayload),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.message ?? j.error ?? "Save failed");
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["settings-ai"] });
-      qc.invalidateQueries({ queryKey: ["settings-general-hours"] });
     },
   });
-
-  const toggleDay = (day: number) =>
-    setForm((f) => ({
-      ...f,
-      businessDays: f.businessDays.includes(day)
-        ? f.businessDays.filter((d) => d !== day)
-        : [...f.businessDays, day].sort(),
-    }));
 
   return (
     <div className="pb-36 sm:pb-24">
@@ -729,6 +648,24 @@ export default function AISettingsPage() {
               </span>
             </span>
           </label>
+          {/* It is a reply the assistant sends, so it lives with the replies rather than
+              with the clock. The hours themselves are set on Settings → Business
+              profile, beside the timezone they are read in. */}
+          <Field label="Reply outside working hours" htmlFor="ai-offhours">
+            <textarea
+              id="ai-offhours"
+              rows={3}
+              value={form.offHoursMessage}
+              onChange={(e) => set("offHoursMessage", e.target.value)}
+              className={cn(inputClass, "resize-y")}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Sent when a message arrives outside the hours set on{" "}
+              <Link href="/settings?tab=general" className="font-medium text-emerald-700 hover:underline">
+                Settings &rarr; Business profile
+              </Link>.
+            </p>
+          </Field>
         </SettingsCard>
 
         {/* ── Personality & Prompt ─────────────────────────────────────────── */}
@@ -790,83 +727,7 @@ export default function AISettingsPage() {
         </SettingsCard>
 
         {/* ── Business Hours ───────────────────────────────────────────────── */}
-        <SettingsCard
-          icon={Clock4}
-          title="Business Hours"
-          description="When your human agents are available."
-        >
-          <Field label="Timezone" htmlFor="ai-timezone">
-            <select
-              id="ai-timezone"
-              value={form.timezone}
-              onChange={(e) => set("timezone", e.target.value)}
-              className={inputClass}
-            >
-              {TIMEZONES.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
-          </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Start time" htmlFor="ai-start">
-              <input
-                id="ai-start"
-                type="time"
-                value={form.startTime}
-                onChange={(e) => set("startTime", e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="End time" htmlFor="ai-end">
-              <input
-                id="ai-end"
-                type="time"
-                value={form.endTime}
-                onChange={(e) => set("endTime", e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-
-          <div>
-            <p className="mb-1.5 block text-sm font-medium text-slate-700">Working days</p>
-            <div className="flex flex-wrap gap-1.5">
-              {WEEKDAYS.map((d, i) => {
-                const on = form.businessDays.includes(d.value);
-                return (
-                  <button
-                    key={`${d.value}-${i}`}
-                    type="button"
-                    aria-pressed={on}
-                    aria-label={d.full}
-                    onClick={() => toggleDay(d.value)}
-                    className={cn(
-                      "h-9 w-9 rounded-full text-sm font-medium transition",
-                      on
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "bg-slate-100 text-slate-500 hover:bg-slate-200",
-                    )}
-                  >
-                    {d.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Field label="Off-hours auto message" htmlFor="ai-offhours">
-            <textarea
-              id="ai-offhours"
-              rows={3}
-              value={form.offHoursMessage}
-              onChange={(e) => set("offHoursMessage", e.target.value)}
-              className={cn(inputClass, "resize-y")}
-            />
-          </Field>
-        </SettingsCard>
 
         {/* These two save themselves, so they sit outside the sticky bar's remit. */}
         <HandoverSettingsCard />

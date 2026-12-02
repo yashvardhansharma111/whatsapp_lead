@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  Ban, BarChart2, IndianRupee, Wallet, BookOpen, Bot, Building2, CreditCard, FileText, Filter, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquare, Palette, Phone, Settings, Sparkles, Target, Ticket, UserCheck, UserCog, Users, X, Package, ScrollText, UserCircle,} from "lucide-react";
+  Ban, BarChart2, IndianRupee, Wallet, BookOpen, Bot, Building2, CreditCard, FileText, Filter, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquare, Palette, Phone, Settings, Smartphone, Sparkles, Target, Ticket, UserCheck, UserCog, Users, X, Package, ScrollText, UserCircle,} from "lucide-react";
 import type { PlanFeatures } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui";
@@ -28,6 +28,10 @@ const NAV = [
   {
     section: "Automate",
     items: [
+      // Out of Settings, where it was one tab among nine. A number is connected, tested,
+      // renamed, given a catalogue and made default — and when one stops receiving, this
+      // is the screen someone needs to reach at once, not remember the tab for.
+      { href: "/numbers", label: "WhatsApp numbers", icon: Smartphone, permission: "settings.manage" },
       { href: "/campaigns", label: "Campaigns", icon: Megaphone, permission: "campaigns.view" },
       { href: "/segments", label: "Segments", icon: Filter, permission: "contacts.view" },
       { href: "/templates", label: "Templates", icon: FileText, permission: "campaigns.view" },

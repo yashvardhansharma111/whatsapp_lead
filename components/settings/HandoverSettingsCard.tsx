@@ -141,7 +141,7 @@ export function HandoverSettingsCard() {
 
             <ToggleRow
               label="Outside business hours"
-              hint="Uses the hours and timezone set in General settings."
+              hint="Uses the working hours and timezone on Settings → Business profile."
               checked={config.offHours}
               onChange={(v) => set("offHours", v)}
             />

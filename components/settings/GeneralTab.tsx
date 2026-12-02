@@ -4,10 +4,21 @@ import { useSession } from "next-auth/react";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Building2, ImagePlus, Mail, Save } from "lucide-react";
+import { AlertTriangle, Building2, Clock4, ImagePlus, Mail, Save } from "lucide-react";
 import { Button, Card, Field, SkeletonCard, inputClass } from "@/components/ui";
 import { CardHead, SettingsIntro } from "@/components/settings/SettingsPrimitives";
 import { cn } from "@/lib/utils";
+
+/** Sunday last, the way a working week is read rather than the way it is numbered. */
+const WEEKDAYS = [
+  { value: 1, label: "M", full: "Monday" },
+  { value: 2, label: "T", full: "Tuesday" },
+  { value: 3, label: "W", full: "Wednesday" },
+  { value: 4, label: "T", full: "Thursday" },
+  { value: 5, label: "F", full: "Friday" },
+  { value: 6, label: "S", full: "Saturday" },
+  { value: 0, label: "S", full: "Sunday" },
+];
 
 const TIMEZONES = [
   "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore",
@@ -25,6 +36,9 @@ type SocialLinks = {
 type SettingsData = {
   tenant: { name: string; slug: string; logo?: string; domain?: string };
   timezone: string;
+  businessHoursStart?: string | null;
+  businessHoursEnd?: string | null;
+  businessDays?: number[] | null;
   socialLinks?: SocialLinks;
   smtpHost?: string | null;
   smtpPort?: number | null;
@@ -65,6 +79,13 @@ export function GeneralTab() {
   const [categoryId, setCategoryId] = useState("");
   const [domain, setDomain] = useState("");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
+  // The hours used to be set two screens away, on AI Settings, while the timezone they
+  // are read in was here — and the handover card told people to look for both "in General
+  // settings", which was half true. They belong together, and neither is about the AI:
+  // the chatbot's schedule, the calling schedule and the off-hours reply all read them.
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("18:00");
+  const [businessDays, setBusinessDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState("587");
   const [smtpUser, setSmtpUser] = useState("");
@@ -90,6 +111,9 @@ export function GeneralTab() {
     setName(data.tenant?.name ?? "");
     setDomain(data.tenant?.domain ?? "");
     setTimezone(data.timezone ?? "Asia/Kolkata");
+    setStartTime(data.businessHoursStart ?? "09:00");
+    setEndTime(data.businessHoursEnd ?? "18:00");
+    setBusinessDays(Array.isArray(data.businessDays) ? data.businessDays : [1, 2, 3, 4, 5]);
     setFacebook(data.socialLinks?.facebook   ?? "");
     setInstagram(data.socialLinks?.instagram ?? "");
     setTwitter(data.socialLinks?.twitter     ?? "");
@@ -123,6 +147,9 @@ export function GeneralTab() {
           tenantName: name,
           domain: domain || undefined,
           timezone,
+          businessHoursStart: startTime,
+          businessHoursEnd: endTime,
+          businessDays,
           socialLinks: { facebook, instagram, twitter, linkedin, website },
           smtpHost: smtpHost.trim() || null,
           smtpPort: smtpPort.trim() ? Number(smtpPort) : null,
@@ -238,6 +265,74 @@ export function GeneralTab() {
                 {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
               </select>
             </Field>
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-slate-100 pt-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+              <Clock4 className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-slate-900">Working hours</h3>
+              <p className="mt-0.5 text-sm text-slate-500">
+                When a person is here to answer. Read in the timezone above, and used by the
+                off-hours reply, by WhatsApp calling and by transfers to a person.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Start time" htmlFor="ws-start">
+              <input
+                id="ws-start"
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="End time" htmlFor="ws-end">
+              <input
+                id="ws-end"
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+
+          <div className="mt-4">
+            <p className="mb-1.5 block text-sm font-medium text-slate-700">Working days</p>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAYS.map((d) => {
+                const on = businessDays.includes(d.value);
+                return (
+                  <button
+                    key={d.value}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={d.full}
+                    onClick={() =>
+                      setBusinessDays((current) =>
+                        current.includes(d.value)
+                          ? current.filter((x) => x !== d.value)
+                          : [...current, d.value].sort((a, b) => a - b),
+                      )
+                    }
+                    className={cn(
+                      "h-9 w-9 rounded-full text-sm font-medium transition",
+                      on
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                    )}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

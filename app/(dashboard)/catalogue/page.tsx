@@ -110,7 +110,7 @@ export default function CataloguePage() {
                     a box asking for a Catalogue ID out of Commerce Manager — a number an
                     ordinary business owner has no way to produce. */}
                 <Link
-                  href="/settings?tab=whatsapp"
+                  href="/numbers"
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300"
                 >
                   <Settings2 className="h-3.5 w-3.5" aria-hidden />
@@ -122,7 +122,7 @@ export default function CataloguePage() {
         )}
         <p className="mt-3 text-xs text-slate-500">
           Products are created and managed in Meta Commerce Manager. Switching a number on
-          happens in <b>Settings &rarr; WhatsApp numbers</b>: open the number and turn on
+          happens on <b>WhatsApp numbers</b>: open the number and turn on
           Product catalogue. Nothing to type — we ask Meta which catalogue the account has.
         </p>
       </Card>
