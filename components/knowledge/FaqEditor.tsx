@@ -365,7 +365,7 @@ export function FaqEditor({
             <input
               type="checkbox"
               checked={allPagePicked}
-              disabled={disabled || busy}
+              disabled={disabled}
               onChange={(e) => {
                 const on = e.target.checked;
                 setPicked((current) => {
@@ -441,7 +441,7 @@ export function FaqEditor({
                   <input
                     type="checkbox"
                     checked={picked.has(index)}
-                    disabled={disabled || busy}
+                    disabled={disabled}
                     onChange={(e) => togglePick(index, e.target.checked)}
                     aria-label={`Select question ${index + 1}`}
                     className="h-4 w-4 rounded border-slate-300 text-emerald-600"
@@ -545,35 +545,34 @@ export function FaqEditor({
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Reading the {sources.length > 1 ? "documents" : "document"}…
                   </p>
-                ) : row.answer ? (
+                ) : (
                   <>
-                    {/* Editable, like the question above it. The model gets the gist right
-                        and a detail wrong, and the fix is a word — which used to mean
-                        re-answering the whole thing and hoping, because this was a
-                        paragraph of text with no way in. */}
+                    {/* Always a field, answered or not. Making it editable only once an
+                        answer existed meant "Write my own" gave you a question box and a
+                        sentence where the answer should be — there was no way to type one
+                        by hand at all. Empty keeps the dashed edge, so an unanswered row
+                        still reads as unanswered at a glance. */}
                     <AutoTextarea
                       value={row.answer}
-                      disabled={disabled || busy}
+                      disabled={disabled || answering}
                       aria-label={`Answer to question ${index + 1}`}
+                      placeholder="Write the answer, or hit refresh to have it drafted from the document."
                       onChange={(e) => {
                         patch(index, { answer: e.target.value, edited: true });
                         setDirty(true);
                       }}
                       className={cn(
-                        "w-full border-l-2 border-slate-100 bg-transparent py-0.5 pl-3 pr-2",
+                        "w-full border-l-2 bg-transparent py-0.5 pl-3 pr-2",
                         "text-sm leading-relaxed text-slate-600 outline-none",
                         "hover:border-l-slate-300 focus:border-l-emerald-500 focus:bg-emerald-50/20",
-                        "disabled:opacity-60",
+                        "placeholder:italic placeholder:text-slate-400 disabled:opacity-60",
+                        row.answer ? "border-l-slate-100" : "border-dashed border-l-slate-200",
                       )}
                     />
-                    {showSources && row.source && (
+                    {showSources && row.answer && row.source && (
                       <p className="mt-1.5 pl-3 text-xs text-slate-400">from {row.source}</p>
                     )}
                   </>
-                ) : (
-                  <p className="border-l-2 border-dashed border-slate-200 pl-3 text-sm italic text-slate-400">
-                    Not answered yet — edit the question, then hit refresh.
-                  </p>
                 )}
               </div>
             </li>
