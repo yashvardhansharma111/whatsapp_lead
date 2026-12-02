@@ -26,6 +26,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   Loader2,
   PencilLine,
   Plus,
@@ -103,6 +105,14 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
  * in a list of twenty. Measured rather than done with `field-sizing-content` so
  * it behaves the same in every browser.
  */
+/** Put the cursor in a field and select what is in it, for the pencil buttons. */
+function focusField(id: string) {
+  const el = document.getElementById(id) as HTMLTextAreaElement | null;
+  if (!el) return;
+  el.focus();
+  el.setSelectionRange(el.value.length, el.value.length);
+}
+
 function AutoTextarea({
   value,
   className,
@@ -335,6 +345,7 @@ export function FaqEditor({
     });
   }, []);
 
+  const offCount = rows.filter((row) => row.off).length;
   const pickedOnPage = visible.filter((_, i) => picked.has(pageStart + i)).length;
   const allPagePicked = visible.length > 0 && pickedOnPage === visible.length;
 
@@ -361,6 +372,11 @@ export function FaqEditor({
           that a row at a time is the same click thirty times. */}
       {rows.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+          {offCount > 0 && (
+            <span className="order-last w-full text-[11px] text-slate-500 sm:order-none sm:w-auto">
+              {rows.length - offCount} of {rows.length} in use
+            </span>
+          )}
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
             <input
               type="checkbox"
@@ -403,6 +419,25 @@ export function FaqEditor({
                 type="button"
                 disabled={disabled || busy}
                 onClick={() => {
+                  // Whichever way the majority of the picked rows are set, flip them all
+                  // the other way — so one button covers "turn these off" and "put these
+                  // back" without a second control to read.
+                  const chosen = [...picked];
+                  const alreadyOff = chosen.filter((i) => rows[i]?.off).length;
+                  const turnOff = alreadyOff <= chosen.length / 2;
+                  setRows((current) => current.map((row, i) => (picked.has(i) ? { ...row, off: turnOff } : row)));
+                  setPicked(new Set());
+                  setDirty(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white disabled:opacity-50"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                Use / don&apos;t use
+              </button>
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => {
                   setRows((current) => current.filter((_, i) => !picked.has(i)));
                   setPicked(new Set());
                   setDirty(true);
@@ -428,12 +463,15 @@ export function FaqEditor({
         {visible.map((row, offset) => {
           const index = pageStart + offset;
           const answering = busyIndex === index;
+          const off = Boolean(row.off);
           return (
             <li
               key={index}
               className={cn(
-                "rounded-xl border bg-white p-4 transition",
-                answering ? "border-emerald-300 ring-2 ring-emerald-50" : "border-slate-200",
+                "rounded-xl border p-4 transition",
+                answering ? "border-emerald-300 bg-white ring-2 ring-emerald-50"
+                  : off ? "border-dashed border-slate-200 bg-slate-50"
+                  : "border-slate-200 bg-white",
               )}
             >
               <div className="flex items-start gap-3">
@@ -454,6 +492,7 @@ export function FaqEditor({
                 {/* min-w-0 so a long unbroken question shrinks instead of pushing
                     the buttons off the row — the flex default would let it. */}
                 <AutoTextarea
+                  id={`faq-q-${index}`}
                   value={row.question}
                   disabled={disabled || answering}
                   placeholder="Type a question…"
@@ -461,11 +500,15 @@ export function FaqEditor({
                     patch(index, { question: e.target.value, edited: true });
                     setDirty(true);
                   }}
+                  // A visible edge, not one that appears on hover. Nobody tries to click
+                  // text that looks like text: the first instinct is to select it with the
+                  // mouse and wonder where the edit button is.
                   className={cn(
-                    "min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1",
+                    "min-w-0 flex-1 rounded-lg border bg-white px-2 py-1",
                     "text-sm font-medium leading-relaxed text-slate-900 outline-none",
-                    "hover:border-slate-200 focus:border-emerald-500 focus:bg-emerald-50/30",
+                    "border-slate-200 hover:border-slate-300 focus:border-emerald-500 focus:bg-emerald-50/30",
                     "disabled:opacity-60",
+                    off && "bg-transparent text-slate-500",
                   )}
                 />
 
@@ -473,6 +516,37 @@ export function FaqEditor({
                     main thing anyone does here, and a control you have to
                     discover by accident is not one people use. */}
                 <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    title="Edit this question"
+                    aria-label={`Edit question ${index + 1}`}
+                    disabled={disabled || answering}
+                    onClick={() => focusField(`faq-q-${index}`)}
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+                  >
+                    <PencilLine className="h-4 w-4" />
+                  </button>
+                  {/* Kept but not sent. Deleting a question that is merely not worth
+                      sending loses it and invites generating it again by accident. */}
+                  <button
+                    type="button"
+                    title={off ? "Use this one again" : "Keep it, but do not send it"}
+                    aria-label={off ? `Use question ${index + 1}` : `Stop using question ${index + 1}`}
+                    aria-pressed={off}
+                    disabled={disabled || answering}
+                    onClick={() => {
+                      patch(index, { off: !off });
+                      setDirty(true);
+                    }}
+                    className={cn(
+                      "rounded-lg p-1.5 transition disabled:opacity-40",
+                      off
+                        ? "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                        : "text-slate-400 hover:bg-slate-100 hover:text-slate-700",
+                    )}
+                  >
+                    {off ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                   <button
                     type="button"
                     title={row.answer ? "Re-answer this question" : "Answer this question"}
@@ -498,6 +572,12 @@ export function FaqEditor({
                   </button>
                 </div>
               </div>
+
+              {off && (
+                <p className="mt-2 pl-9 text-[11px] font-medium text-slate-500">
+                  Not in use — kept here, never sent to a customer.
+                </p>
+              )}
 
               {/* Indented to the question's text, so the pair reads as one block
                   and the eye has a single left edge to follow down the list. */}
@@ -552,7 +632,26 @@ export function FaqEditor({
                         sentence where the answer should be — there was no way to type one
                         by hand at all. Empty keeps the dashed edge, so an unanswered row
                         still reads as unanswered at a glance. */}
+                    {/* Headed and bordered, with its own pencil. Left as a quoted
+                        paragraph it read as copy, and the only instinct it invited was
+                        to select the text with the mouse and look for an edit button. */}
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                        Answer
+                      </span>
+                      <button
+                        type="button"
+                        title="Edit this answer"
+                        aria-label={`Edit answer ${index + 1}`}
+                        disabled={disabled || answering}
+                        onClick={() => focusField(`faq-a-${index}`)}
+                        className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+                      >
+                        <PencilLine className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <AutoTextarea
+                      id={`faq-a-${index}`}
                       value={row.answer}
                       disabled={disabled || answering}
                       aria-label={`Answer to question ${index + 1}`}
@@ -562,15 +661,16 @@ export function FaqEditor({
                         setDirty(true);
                       }}
                       className={cn(
-                        "w-full border-l-2 bg-transparent py-0.5 pl-3 pr-2",
+                        "w-full rounded-lg border bg-white px-2.5 py-1.5",
                         "text-sm leading-relaxed text-slate-600 outline-none",
-                        "hover:border-l-slate-300 focus:border-l-emerald-500 focus:bg-emerald-50/20",
+                        "hover:border-slate-300 focus:border-emerald-500 focus:bg-emerald-50/20",
                         "placeholder:italic placeholder:text-slate-400 disabled:opacity-60",
-                        row.answer ? "border-l-slate-100" : "border-dashed border-l-slate-200",
+                        row.answer ? "border-slate-200" : "border-dashed border-slate-300",
+                        off && "bg-transparent",
                       )}
                     />
                     {showSources && row.answer && row.source && (
-                      <p className="mt-1.5 pl-3 text-xs text-slate-400">from {row.source}</p>
+                      <p className="mt-1.5 text-xs text-slate-400">from {row.source}</p>
                     )}
                   </>
                 )}

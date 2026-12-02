@@ -22,6 +22,17 @@ export interface DocFaq {
   question: string;
   answer: string;
   /**
+   * Kept but not used.
+   *
+   * A generated list always has a few that are accurate and not worth sending — an
+   * internal detail, a question nobody asks. Deleting them means losing them and
+   * re-generating them by accident next time, so they are switched off instead: still
+   * here, still editable, and skipped everywhere a customer would see them.
+   *
+   * Absent means in use, so every list that existed before this stays as it was.
+   */
+  off?: boolean;
+  /**
    * Which document the answer came from. Only set on multi-document sets, where
    * "the document" is ambiguous and knowing which of three PDFs a claim came out
    * of is the difference between a citation and a rumour.

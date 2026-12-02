@@ -57,7 +57,9 @@ export function FaqMenuPicker({
         kind: "document" as const,
         id: d.id,
         title: d.name,
-        count: readFaqState(d.metadata).faqs.filter((f) => f.answer).length,
+        // Switched-off questions are never sent, so they are not part of the count
+        // someone reads before choosing a list.
+        count: readFaqState(d.metadata).faqs.filter((f) => f.answer && !f.off).length,
       }))
       .filter((o) => o.count > 0),
     ...sets
@@ -65,7 +67,7 @@ export function FaqMenuPicker({
         kind: "set" as const,
         id: s.id,
         title: s.name,
-        count: s.faqs.filter((f) => f.answer).length,
+        count: s.faqs.filter((f) => f.answer && !f.off).length,
       }))
       .filter((o) => o.count > 0),
   ];
