@@ -32,6 +32,7 @@ import {
   Play,
   CheckCircle2,
   FileEdit,
+  History,
   Rows3,
   Save,
   Plus,
@@ -65,6 +66,7 @@ import { nodeTypes } from "./FlowNodes";
 import { NodePalette, DND_MIME } from "./NodePalette";
 import { CollectedPanel } from "./CollectedPanel";
 import { FlowIssuesProvider, issuesByNode } from "./FlowIssues";
+import { RunsPanel, type FlowRunRow } from "./RunsPanel";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { PreviewPanel } from "./PreviewPanel";
 import { useFlowEditor } from "./useFlowEditor";
@@ -194,6 +196,9 @@ function FlowCanvas({
   const [publishError, setPublishError] = useState<string | null>(null);
   /** The step the author has just been sent to, highlighted until it settles. */
   const [flashId, setFlashId] = useState<string | null>(null);
+  /** The run being inspected, if any. Lights its path up on the canvas. */
+  const [runsOpen, setRunsOpen] = useState(false);
+  const [run, setRun] = useState<FlowRunRow | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   // Phones: the node palette is an off-canvas drawer instead of a fixed column.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -610,8 +615,19 @@ function FlowCanvas({
   // missing something says so on its own card the moment it is dropped or connected.
   const liveIssues = useMemo(() => issuesByNode(validateFlow(flowDoc).issues), [flowDoc]);
 
+  // What the chosen run did, keyed by step, so each card can show its own part of it.
+  const runByNode = useMemo(() => {
+    if (!run) return undefined;
+    const out: Record<string, string> = {};
+    for (const step of run.steps) {
+      if (!step.nodeId) continue;
+      out[step.nodeId] = step.chose?.trim() || step.label?.trim() || "ran";
+    }
+    return out;
+  }, [run]);
+
   return (
-    <FlowIssuesProvider value={{ byNode: liveIssues, flashId }}>
+    <FlowIssuesProvider value={{ byNode: liveIssues, flashId, runByNode, runStoppedAt: run?.lastNodeId ?? null }}>
     <div ref={wrapperRef} className="fixed inset-0 z-50 flex flex-col bg-white">
       {/* Toolbar */}
       <header className="flex items-center gap-2 border-b border-slate-200 px-2 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4">
@@ -650,6 +666,18 @@ function FlowCanvas({
           >
             {dirty ? <Save className="h-4 w-4" /> : <Check className="h-4 w-4 text-emerald-600" />}
             <span className="hidden sm:inline">{dirty ? "Save" : "Saved"}</span>
+          </Button>
+          {/* The one question this screen is asked whenever something does not work. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Recent runs"
+            aria-pressed={runsOpen}
+            onClick={() => { setRunsOpen((v) => !v); if (runsOpen) setRun(null); }}
+            className={cn(runsOpen && "bg-slate-200!")}
+          >
+            <History className="h-4 w-4" />
+            <span className="hidden sm:inline">Runs</span>
           </Button>
           <Button variant="secondary" size="sm" aria-label="Validate" onClick={runValidation} disabled={validateMutation.isPending}>
             {validateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -783,6 +811,17 @@ function FlowCanvas({
             </ReactFlow>
           )}
         </div>
+
+        {runsOpen && (
+          <RunsPanel
+            flowId={flowId}
+            localOnly={localOnly}
+            selectedRunId={run?.id ?? null}
+            onSelectRun={setRun}
+            onFocusNode={focusNode}
+            onClose={() => { setRunsOpen(false); setRun(null); }}
+          />
+        )}
 
         <PropertiesPanel
           variables={availableVariables}

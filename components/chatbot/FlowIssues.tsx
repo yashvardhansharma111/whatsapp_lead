@@ -20,6 +20,16 @@ export interface FlowIssueState {
   byNode: Record<string, ValidationIssue[]>;
   /** The step the author has just been sent to, highlighted until it settles. */
   flashId: string | null;
+  /**
+   * What one real run did at each step, when a run is being inspected.
+   *
+   * The point of showing it on the card rather than only in a list: "did the answer reach
+   * this step" is a question about a position on the canvas, and answering it in a panel
+   * somewhere else makes the author hold the whole flow in their head.
+   */
+  runByNode?: Record<string, string>;
+  /** Where that run stopped, which is the step worth looking at first. */
+  runStoppedAt?: string | null;
 }
 
 const FlowIssuesContext = createContext<FlowIssueState>({ byNode: {}, flashId: null });
@@ -37,12 +47,18 @@ export function issuesByNode(issues: ValidationIssue[]): Record<string, Validati
 }
 
 export function useNodeIssues(nodeId?: string) {
-  const { byNode, flashId } = useContext(FlowIssuesContext);
+  const { byNode, flashId, runByNode, runStoppedAt } = useContext(FlowIssuesContext);
   const issues = (nodeId && byNode[nodeId]) || [];
+  const inspecting = Boolean(runByNode);
   return {
     issues,
     /** An error outranks a warning: it is the one that stops the flow going live. */
     worst: issues.find((i) => i.severity === "error") ?? issues[0] ?? null,
     flashing: Boolean(nodeId) && flashId === nodeId,
+    /** A run is open: steps it did not touch are dimmed, so the path stands out. */
+    inspecting,
+    ran: Boolean(nodeId && runByNode && nodeId in runByNode),
+    did: (nodeId && runByNode?.[nodeId]) || null,
+    stoppedHere: Boolean(nodeId) && runStoppedAt === nodeId,
   };
 }

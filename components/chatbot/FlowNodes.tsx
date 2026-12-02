@@ -53,16 +53,21 @@ function NodeShell({
   const Icon = NODE_ICON[kind];
   // A step that is not finished says so on the card, as it is built, rather than waiting
   // for someone to press Validate and read a list on the far side of the screen.
-  const { worst, flashing } = useNodeIssues(nodeId);
+  const { worst, flashing, inspecting, ran, did, stoppedHere } = useNodeIssues(nodeId);
   const isError = worst?.severity === "error";
   return (
     <div
       className={cn(
         "min-h-28 min-w-56 rounded-xl border bg-white shadow-md transition",
         selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : stoppedHere ? "border-sky-400 ring-2 ring-sky-100"
+          : ran ? "border-emerald-400"
           : isError ? "border-rose-300"
           : worst ? "border-amber-300"
           : "border-slate-200",
+        // Dimmed rather than hidden: a step the run never reached is still part of the
+        // flow, and the path is only legible if the rest recedes.
+        inspecting && !ran && !stoppedHere && "opacity-45",
         flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 224, height: height ?? undefined }}
@@ -77,7 +82,18 @@ function NodeShell({
       <div className="px-3 py-2.5">
         <p className="truncate text-sm font-medium text-slate-900">{title}</p>
         {children}
-        {worst && (
+        {/* What this step did on the run being inspected, on the step itself. */}
+        {did && (
+          <p className="mt-1.5 line-clamp-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] leading-snug text-emerald-800">
+            {did}
+          </p>
+        )}
+        {stoppedHere && !did && (
+          <p className="mt-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-800">
+            The run stopped here
+          </p>
+        )}
+        {worst && !inspecting && (
           <p className={cn(
             "mt-1.5 flex items-start gap-1 text-[11px] leading-snug",
             isError ? "text-rose-600" : "text-amber-600",
@@ -162,17 +178,20 @@ const ConditionNode = memo(({ id, data, selected, width, height }: NodeProps) =>
   const minHeight = Math.max(128, 96 + outputs.length * 24);
   // As with the menu: the route handles sit at measured offsets, so this card shows its
   // state in the frame rather than in a line of its own.
-  const { worst, flashing } = useNodeIssues(id);
+  const { worst, flashing, inspecting, ran, did, stoppedHere } = useNodeIssues(id);
   const isError = worst?.severity === "error";
   return (
     <div
-      title={worst?.message}
+      title={did ?? worst?.message}
       className={cn(
         "min-w-56 rounded-xl border bg-white shadow-md transition",
         selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : stoppedHere ? "border-sky-400 ring-2 ring-sky-100"
+          : ran ? "border-emerald-400"
           : isError ? "border-rose-300"
           : worst ? "border-amber-300"
           : "border-slate-200",
+        inspecting && !ran && !stoppedHere && "opacity-45",
         flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 224, height: height ?? undefined, minHeight }}
@@ -416,18 +435,21 @@ const MenuNode = memo(({ id, data, selected, width, height }: NodeProps) => {
 
   // Every handle on this card sits at a measured offset, so the state goes in the frame
   // and in the prompt line that is already there rather than in a line of its own.
-  const { worst, flashing } = useNodeIssues(id);
+  const { worst, flashing, inspecting, ran, did, stoppedHere } = useNodeIssues(id);
   const isError = worst?.severity === "error";
 
   return (
     <div
-      title={worst?.message}
+      title={did ?? worst?.message}
       className={cn(
         "relative min-w-56 rounded-xl border bg-white shadow-md transition",
         selected ? "border-emerald-500 ring-2 ring-emerald-500/30"
+          : stoppedHere ? "border-sky-400 ring-2 ring-sky-100"
+          : ran ? "border-emerald-400"
           : isError ? "border-rose-300"
           : worst ? "border-amber-300"
           : "border-slate-200",
+        inspecting && !ran && !stoppedHere && "opacity-45",
         flashing && "animate-wa-node-flash",
       )}
       style={{ width: width ?? 240, height: height ?? undefined, minHeight }}
