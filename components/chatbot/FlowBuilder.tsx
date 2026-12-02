@@ -59,6 +59,7 @@ type ChatbotFlow = {
   updatedAt: string;
 };
 import { validateFlow, type ValidationResult } from "@/lib/chatbot/validation";
+import { variablesFor } from "@/lib/chatbot/variables";
 import { useAutosaveFlow, useDraftFlow, useFlow, usePublishFlow, useValidateFlow } from "@/hooks/useFlows";
 import { nodeTypes } from "./FlowNodes";
 import { NodePalette, DND_MIME } from "./NodePalette";
@@ -356,23 +357,6 @@ function FlowCanvas({
     [setEdges, takeSnapshot],
   );
 
-  /**
-   * Every {{name}} this flow can actually fill in.
-   *
-   * Two come with every run — the contact's name and number. The rest are created by the
-   * flow itself: a question stores its answer, a "set" node writes one, an API or AI
-   * node saves its result. Nothing told the person building the flow any of this, so
-   * the only way to know what to type between the braces was to read the engine.
-   */
-  const availableVariables = useMemo(() => {
-    const names = new Set<string>(["contactName", "contactPhone"]);
-    for (const n of nodes) {
-      const d = (n.data ?? {}) as { variable?: unknown; saveAs?: unknown };
-      if (typeof d.variable === "string" && d.variable.trim()) names.add(d.variable.trim());
-      if (typeof d.saveAs === "string" && d.saveAs.trim()) names.add(d.saveAs.trim());
-    }
-    return [...names];
-  }, [nodes]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -602,6 +586,20 @@ function FlowCanvas({
   const flowDoc: FlowDocument = useMemo(
     () => toFlowDocument(serializeNodes(nodes), serializeEdges(edges)),
     [nodes, edges],
+  );
+
+  /**
+   * What the step being edited may refer to.
+   *
+   * Scoped to that step rather than to the whole flow. The old list offered every
+   * variable anywhere in the canvas, including ones written on a branch this step is not
+   * on — which are never set by the time it runs, so the message went out with a blank
+   * where the name should be. Only a step's own ancestors can have run before it, and
+   * each name now says which of them produces it.
+   */
+  const availableVariables = useMemo(
+    () => variablesFor(flowDoc, selectedNode?.id ?? null),
+    [flowDoc, selectedNode?.id],
   );
 
   const saveState: "saving" | "dirty" | "saved" = autosave.isPending ? "saving" : dirty ? "dirty" : "saved";

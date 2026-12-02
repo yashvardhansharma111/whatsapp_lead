@@ -8,7 +8,6 @@ import { ChipInput } from "@/components/ui/ChipInput";
 import { NODE_META } from "@/lib/chatbot/types";
 import type {
   AnyNodeData,
-  ApiHeader,
   ApiNodeData,
   AiNodeData,
   ConditionNodeData,
@@ -32,6 +31,9 @@ import type {
 } from "@/lib/chatbot/types";
 import { NODE_ICON } from "./nodeMeta";
 import { INTENT_CHOICES, INTENT_POINTS } from "@/lib/intent";
+import type { FlowVariable } from "@/lib/chatbot/variables";
+import { VariablePicker } from "./VariablePicker";
+import { ApiFields } from "./ApiFields";
 
 const labelCls = "mb-1.5 block text-sm font-medium text-slate-700";
 
@@ -45,8 +47,8 @@ export function PropertiesPanel({
   onDuplicate,
   onClose,
 }: {
-  /** Every {{name}} this flow can fill in — built-ins plus whatever its nodes store. */
-  variables?: string[];
+  /** What this step may refer to: the built-ins plus whatever its ancestors store. */
+  variables?: FlowVariable[];
   node: FlowNode | null;
   flowId: string;
   localOnly: boolean;
@@ -111,7 +113,7 @@ export function PropertiesPanel({
         {node.type === "question" && <QuestionFields data={data as QuestionNodeData} set={set} variables={variables} />}
         {node.type === "menu" && <MenuFields data={data as MenuNodeData} set={set} variables={variables} />}
         {node.type === "condition" && <ConditionFields data={data as ConditionNodeData} set={set} />}
-        {node.type === "api" && <ApiFields data={data as ApiNodeData} set={set} />}
+        {node.type === "api" && <ApiFields data={data as ApiNodeData} set={set} variables={variables} flowId={flowId} />}
         {node.type === "delay" && <DelayFields data={data as DelayNodeData} set={set} />}
         {node.type === "set_variable" && <SetVariableFields data={data as SetVariableNodeData} set={set} variables={variables} />}
         {node.type === "handoff" && <HandoffFields data={data as HandoffNodeData} set={set} />}
@@ -369,46 +371,7 @@ function WebhookFields({ flowId }: { flowId: string }) {
  * the rest are invented by whichever node stores an answer. Clicking one appends it, so
  * the name is never mistyped.
  */
-/**
- * What each built-in is, in words rather than in camelCase.
- *
- * These two are seeded on every run by the inbound pipeline. Everything else in the
- * list was named by whoever added the node that stores it, so it is already in their
- * own words and is shown as they typed it.
- */
-const BUILT_IN_LABEL: Record<string, string> = {
-  contactName:  "Their name",
-  contactPhone: "Their phone number",
-};
 
-/** Internal plumbing the engine seeds but nobody should put in a message. */
-const HIDDEN_VARIABLES = new Set(["contactId"]);
-
-function VariableChips({ variables, onInsert }: { variables: string[]; onInsert: (token: string) => void }) {
-  const shown = variables.filter((v) => !HIDDEN_VARIABLES.has(v));
-  if (!shown.length) return null;
-  return (
-    <div className="mt-1.5">
-      <p className="text-[11px] text-slate-400">
-        Click to drop a detail into the text — it is replaced with the real value when the
-        message is sent.
-      </p>
-      <div className="mt-1 flex flex-wrap gap-1">
-        {shown.map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onInsert(`{{${v}}}`)}
-            title={`Inserts {{${v}}}`}
-            className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-700"
-          >
-            {BUILT_IN_LABEL[v] ?? v}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /**
  * What naming an answer actually buys you.
@@ -428,7 +391,7 @@ function AnswerIsReported({ name }: { name?: string }) {
   );
 }
 
-function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; set: Setter; variables?: string[] }) {
+function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; set: Setter; variables?: FlowVariable[] }) {
   return (
     <>
       <Field label="Message text" htmlFor="np-text">
@@ -440,7 +403,7 @@ function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; s
           onChange={(e) => set({ text: e.target.value })}
           placeholder="Hi {{contactName}}! How can we help?"
         />
-        <VariableChips
+        <VariablePicker
           variables={variables}
           onInsert={(token) => set({ text: `${data.text ?? ""}${token}` })}
         />
@@ -463,12 +426,12 @@ function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; s
   );
 }
 
-function QuestionFields({ data, set, variables = [] }: { data: QuestionNodeData; set: Setter; variables?: string[] }) {
+function QuestionFields({ data, set, variables = [] }: { data: QuestionNodeData; set: Setter; variables?: FlowVariable[] }) {
   return (
     <>
       <Field label="What to ask the customer" htmlFor="np-question">
         <textarea id="np-question" rows={3} className={cn(inputClass, "resize-y")} value={data.question ?? ""} onChange={(e) => set({ question: e.target.value })} placeholder="What's your budget?" />
-        <VariableChips variables={variables} onInsert={(t) => set({ question: `${data.question ?? ""}${t}` })} />
+        <VariablePicker variables={variables} onInsert={(t) => set({ question: `${data.question ?? ""}${t}` })} />
       </Field>
       <Field label="Name for their answer" htmlFor="np-var">
         <input id="np-var" className={inputClass} value={data.variable ?? ""} onChange={(e) => set({ variable: e.target.value.replace(/[^\w]/g, "") })} placeholder="budget" />
@@ -507,7 +470,7 @@ function QuestionFields({ data, set, variables = [] }: { data: QuestionNodeData;
  * they reply with something nobody expected. That last group is the one every
  * IVR gets wrong by leaving it at "repeat forever".
  */
-function MenuFields({ data, set, variables = [] }: { data: MenuNodeData; set: Setter; variables?: string[] }) {
+function MenuFields({ data, set, variables = [] }: { data: MenuNodeData; set: Setter; variables?: FlowVariable[] }) {
   const options = data.options ?? [];
 
   const update = (i: number, patch: Partial<MenuOption>) =>
@@ -551,7 +514,7 @@ function MenuFields({ data, set, variables = [] }: { data: MenuNodeData; set: Se
           onChange={(e) => set({ prompt: e.target.value })}
           placeholder="What would you like help with?"
         />
-        <VariableChips variables={variables} onInsert={(t) => set({ prompt: `${data.prompt ?? ""}${t}` })} />
+        <VariablePicker variables={variables} onInsert={(t) => set({ prompt: `${data.prompt ?? ""}${t}` })} />
       </div>
 
       {/* The one field the panel on the left keeps asking for and this form never had.
@@ -924,71 +887,6 @@ function ConditionFields({ data, set }: { data: ConditionNodeData; set: Setter }
   );
 }
 
-function ApiFields({ data, set }: { data: ApiNodeData; set: Setter }) {
-  const headers = data.headers ?? [];
-  const updateH = (i: number, patch: Partial<ApiHeader>) => set({ headers: headers.map((h, idx) => (idx === i ? { ...h, ...patch } : h)) });
-  const addH = () => set({ headers: [...headers, { key: "", value: "" }] });
-  const removeH = (i: number) => set({ headers: headers.filter((_, idx) => idx !== i) });
-
-  return (
-    <>
-      <div>
-        <span className={labelCls}>Method</span>
-        <select className={inputClass} value={data.method ?? "GET"} onChange={(e) => set({ method: e.target.value as ApiNodeData["method"] })}>
-          {["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </select>
-      </div>
-      <Field label="URL" htmlFor="np-url">
-        <input id="np-url" className={inputClass} value={data.url ?? ""} onChange={(e) => set({ url: e.target.value })} placeholder="https://api.example.com/lookup" />
-      </Field>
-      <div>
-        <span className={labelCls}>Headers</span>
-        <div className="space-y-2">
-          {headers.map((h, i) => (
-            <div key={i} className="flex gap-2">
-              <input className={cn(inputClass, "h-8 text-xs")} value={h.key} onChange={(e) => updateH(i, { key: e.target.value })} placeholder="Key" />
-              <input className={cn(inputClass, "h-8 text-xs")} value={h.value} onChange={(e) => updateH(i, { value: e.target.value })} placeholder="Value" />
-              <button onClick={() => removeH(i)} aria-label="Remove header" className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-          <Button variant="secondary" size="sm" onClick={addH}>Add header</Button>
-        </div>
-      </div>
-      {data.method !== "GET" && (
-        <Field label="Body (JSON)" htmlFor="np-body">
-          <textarea id="np-body" rows={3} className={cn(inputClass, "resize-y font-mono text-xs")} value={data.body ?? ""} onChange={(e) => set({ body: e.target.value })} placeholder='{"key":"{{variable}}"}' />
-        </Field>
-      )}
-      <Field label="Save response as" htmlFor="np-saveas">
-        <input id="np-saveas" className={inputClass} value={data.saveAs ?? ""} onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })} placeholder="apiResult" />
-        <p className="mt-1 text-[11px] leading-snug text-slate-400">
-          Use it in a later message as{" "}
-          <span className="font-mono">{"{{"}{data.saveAs || "apiResult"}{"}}"}</span>.
-        </p>
-      </Field>
-      <Field label="Take this field from the response (optional)" htmlFor="np-pick">
-        <input
-          id="np-pick"
-          className={cn(inputClass, "font-mono text-sm")}
-          value={data.pick ?? ""}
-          onChange={(e) => set({ pick: e.target.value })}
-          placeholder="token"
-        />
-        <p className="mt-1 text-[11px] leading-snug text-slate-400">
-          A field name, or a path like <span className="font-mono">data.token</span>. Left
-          empty the whole response is saved, which in a message reads as raw JSON.
-        </p>
-      </Field>
-      <Field label="Timeout (seconds)" htmlFor="np-timeout">
-        <input id="np-timeout" type="number" min={1} className={inputClass} value={data.timeout ?? 15} onChange={(e) => set({ timeout: Number(e.target.value) })} />
-      </Field>
-    </>
-  );
-}
 
 function DelayFields({ data, set }: { data: DelayNodeData; set: Setter }) {
   return (
@@ -1075,7 +973,7 @@ function TemplateFields({ data, set }: { data: TemplateNodeData; set: Setter }) 
   );
 }
 
-function SetVariableFields({ data, set, variables = [] }: { data: SetVariableNodeData; set: Setter; variables?: string[] }) {
+function SetVariableFields({ data, set, variables = [] }: { data: SetVariableNodeData; set: Setter; variables?: FlowVariable[] }) {
   return (
     <>
       <Field label="Variable name" htmlFor="np-setvar-name">
@@ -1095,7 +993,7 @@ function SetVariableFields({ data, set, variables = [] }: { data: SetVariableNod
           onChange={(e) => set({ value: e.target.value })}
           placeholder="literal text or {{otherVar}}"
         />
-        <VariableChips variables={variables} onInsert={(t) => set({ value: `${data.value ?? ""}${t}` })} />
+        <VariablePicker variables={variables} onInsert={(t) => set({ value: `${data.value ?? ""}${t}` })} />
       </Field>
     </>
   );
@@ -1241,7 +1139,7 @@ function TagFields({ data, set }: { data: TagNodeData; set: Setter }) {
   );
 }
 
-function CreateLeadFields({ data, set, variables = [] }: { data: CreateLeadNodeData; set: Setter; variables?: string[] }) {
+function CreateLeadFields({ data, set, variables = [] }: { data: CreateLeadNodeData; set: Setter; variables?: FlowVariable[] }) {
   return (
     <>
       <Field label="Title for the enquiry" htmlFor="np-lead-title">
@@ -1252,9 +1150,9 @@ function CreateLeadFields({ data, set, variables = [] }: { data: CreateLeadNodeD
           onChange={(e) => set({ title: e.target.value })}
           placeholder="e.g. {{stream}} enquiry from {{student_name}}"
         />
+        <VariablePicker variables={variables} onInsert={(t) => set({ title: `${data.title ?? ""}${t}` })} compact />
         <p className="mt-1 text-[11px] leading-snug text-slate-400">
           Left empty, the enquiry is titled after the customer and this flow.
-          {variables.length > 0 && ` Available here: ${variables.map((v) => `{{${v}}}`).join(", ")}`}
         </p>
       </Field>
 
@@ -1308,7 +1206,7 @@ function LeadStageFields({ data, set }: { data: LeadStageNodeData; set: Setter }
   );
 }
 
-function NotifyFields({ data, set, variables = [] }: { data: NotifyNodeData; set: Setter; variables?: string[] }) {
+function NotifyFields({ data, set, variables = [] }: { data: NotifyNodeData; set: Setter; variables?: FlowVariable[] }) {
   const target = data.target ?? "assignee";
   return (
     <>
@@ -1353,7 +1251,7 @@ function NotifyFields({ data, set, variables = [] }: { data: NotifyNodeData; set
           onChange={(e) => set({ body: e.target.value })}
           placeholder="{{name}} asked about pricing"
         />
-        <VariableChips variables={variables} onInsert={(t) => set({ body: `${data.body ?? ""}${t}` })} />
+        <VariablePicker variables={variables} onInsert={(t) => set({ body: `${data.body ?? ""}${t}` })} />
       </Field>
     </>
   );
