@@ -475,12 +475,24 @@ function QuestionFields({ data, set, variables = [] }: { data: QuestionNodeData;
         <AnswerIsReported name={data.variable} />
       </Field>
       <div>
-        <span className={labelCls}>Validation</span>
-        <select className={inputClass} value={data.validation ?? "none"} onChange={(e) => set({ validation: e.target.value as QuestionNodeData["validation"] })}>
-          {["none", "text", "number", "email", "phone"].map((v) => (
-            <option key={v} value={v}>{v}</option>
-          ))}
+        {/* "Validation" named the code, and the options were the bare type names. What an
+            author is deciding is what kind of answer to accept — and until now it decided
+            nothing at all, because the engine never read the setting. */}
+        <span className={labelCls}>What kind of answer to accept</span>
+        <select
+          className={inputClass}
+          value={data.validation ?? "none"}
+          onChange={(e) => set({ validation: e.target.value as QuestionNodeData["validation"] })}
+        >
+          <option value="none">Anything</option>
+          <option value="email">An email address</option>
+          <option value="phone">A phone number</option>
+          <option value="number">A number</option>
         </select>
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          Anything else gets a short &ldquo;could you check that&rdquo; and the question is
+          asked again, so the export does not fill up with non-answers.
+        </p>
       </div>
     </>
   );
