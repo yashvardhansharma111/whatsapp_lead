@@ -218,6 +218,16 @@ function NotificationBell() {
   );
 }
 
+/**
+ * The bar is opaque on purpose.
+ *
+ * It used to be `bg-white/80 backdrop-blur-sm`, which blurred nothing: it is a flex
+ * sibling above the scrolling <main>, so no page content ever passes behind it — the
+ * only thing being blurred was the flat page background. What it did do was force a
+ * backdrop-filter compositing layer next to a large scroller, and Chromium re-rasterises
+ * that on every scroll frame. On a long page that is where the screen starts painting in
+ * pieces: content below a line goes blank until something forces a repaint.
+ */
 export function Topbar({
   tenantName,
   plan,
@@ -231,7 +241,7 @@ export function Topbar({
   // account has none and is refused by those APIs, so it gets a plain header.
   if (reseller) {
     return (
-      <header className="relative z-30 flex h-16 shrink-0 items-center justify-end gap-3 border-b border-slate-200/70 bg-white/80 px-4 pl-16 backdrop-blur-sm lg:px-6 lg:pl-6">
+      <header className="relative z-30 flex h-16 shrink-0 items-center justify-end gap-3 border-b border-slate-200/70 bg-white px-4 pl-16 lg:px-6 lg:pl-6">
         <span className="truncate text-sm font-medium text-slate-600">{tenantName}</span>
       </header>
     );
@@ -284,7 +294,7 @@ function ClientTopbar({ tenantName, plan }: { tenantName?: string | null; plan?:
   }, [search]);
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 pl-16 backdrop-blur-sm lg:px-6 lg:pl-6">
+    <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 pl-16 lg:px-6 lg:pl-6">
       {/* One number for the whole app. It sits here rather than on each screen because
           the answer is the same everywhere: inbox, templates and reports were each
           asking separately and could disagree. Self-hides when there is one number. */}
