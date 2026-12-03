@@ -48,6 +48,13 @@ export interface ViewAsTarget {
   accountType: string;
   resellerType: string | null;
   parentTenantId: string | null;
+  /**
+   * The plan the viewed account is on, so the menu is drawn from their limits rather
+   * than the admin's. Optional because a cookie minted before this existed has neither,
+   * and an old cookie must keep working until it expires.
+   */
+  planName?: string | null;
+  features?: Record<string, boolean> | null;
   /** Null means the admin is in the account as themselves. */
   user: ViewAsUser | null;
 }
@@ -96,6 +103,8 @@ export function decodeViewAs(value: string | undefined, adminId: string, now = D
       accountType: p.accountType,
       resellerType: p.resellerType ?? null,
       parentTenantId: p.parentTenantId ?? null,
+      planName: p.planName ?? null,
+      features: p.features ?? null,
       user,
     };
   } catch {

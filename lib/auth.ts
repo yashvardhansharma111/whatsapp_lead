@@ -303,6 +303,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           session.user.resellerType   = target.resellerType;
           session.user.parentTenantId = target.parentTenantId;
 
+          // Their plan, not the admin's. The role swap below already makes this argument:
+          // keeping the admin's own limits shows menus the account does not have, and
+          // somebody checking a report of "I can't see this" is shown something else
+          // again. A cookie from before this carried a plan leaves them as they were.
+          if (target.features) {
+            session.user.features = target.features as unknown as PlanFeatures;
+            session.user.planName = target.planName ?? null;
+          }
+
           // Signed in as a person, not just into their account: take their identity and
           // their limits too. Keeping the admin's own role here would show every menu and
           // allow every action, which is the opposite of what someone checking a report

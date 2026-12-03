@@ -25,6 +25,9 @@ interface StartResult {
   accountType: string;
   resellerType: string | null;
   parentTenantId: string | null;
+  /** The viewed account's own plan, so the menu matches what they actually have. */
+  planName: string | null;
+  features: Record<string, boolean> | null;
   user: { id: string; name: string | null; email: string; role: string; permissions: string[] } | null;
   redirect: string;
 }
@@ -86,6 +89,8 @@ export async function POST(req: NextRequest) {
       accountType:    data.accountType,
       resellerType:   data.resellerType ?? null,
       parentTenantId: data.parentTenantId ?? null,
+      planName:       data.planName ?? null,
+      features:       data.features ?? null,
       user:           data.user ?? null,
     },
     session.user.id,
