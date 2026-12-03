@@ -81,7 +81,20 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <RealtimeProvider>
     <NotificationProvider>
     <CallProvider>
-    <div className="flex h-dvh overflow-hidden bg-[#f6f7f9]" style={brandStyle(brand)}>
+    {/* Taken out of the document's flow on purpose.
+        *
+        * As an in-flow element exactly one viewport tall, anything that made the body
+        * even slightly taller gave the document its own scrollbar on top of the one
+        * <main> already has — and scrolling that one drags the whole fixed-height shell
+        * up, leaving blank space below it that scrolls like part of the page.
+        *
+        * Fixed, the shell is always exactly the viewport and contributes no height at
+        * all, so there is nothing for the document to scroll. Anchored at the top with
+        * h-dvh rather than inset-0 so a phone's shrinking toolbar still works. */}
+      <div
+        className="fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-[#f6f7f9]"
+        style={brandStyle(brand)}
+      >
       <Sidebar
         user={{
           name: session.user.name,
