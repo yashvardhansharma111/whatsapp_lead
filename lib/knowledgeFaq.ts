@@ -84,8 +84,15 @@ export interface FaqState {
 /** How many questions to ask for. Enough to be useful, few enough to scan on a card. */
 export const FAQ_COUNT = 6;
 
-/** Ceiling on a hand-edited list, so one workspace cannot store a thousand rows. */
-export const FAQ_MAX = 30;
+/**
+ * Ceiling on a hand-edited list, so one workspace cannot store a thousand rows.
+ *
+ * Raised from 30 once questions started being approved in passes: generate ten, approve
+ * them, generate ten more, and a real list passes thirty quickly — at which point the
+ * oldest were silently dropped on the next read, which is the worst way to lose work
+ * somebody has just finished checking.
+ */
+export const FAQ_MAX = 100;
 
 /**
  * Coerce stored JSON into a FAQ list.
@@ -104,6 +111,12 @@ export function readFaqList(raw: unknown): DocFaq[] {
       answer: String(f.answer ?? "").trim(),
       ...(typeof f.source === "string" && f.source ? { source: f.source } : {}),
       ...(f.edited === true ? { edited: true } : {}),
+      // These two are written by the editor and were being dropped on the way back in,
+      // because this maps a fixed set of fields rather than carrying the row through. So
+      // switching a question off, or approving it, held until the page was reloaded and
+      // then quietly undid itself — the save had worked; the read threw the flag away.
+      ...(f.off === true ? { off: true } : {}),
+      ...(f.approved === true ? { approved: true } : {}),
       ...(readFaqIntent(f.intent) === "none" ? {} : { intent: readFaqIntent(f.intent) }),
     }))
     .filter((f) => f.question)
