@@ -161,7 +161,12 @@ export function validateFlow(doc: FlowDocument): ValidationResult {
     if (node.type === "question") {
       const d = node.data as { variable?: string };
       if (!d.variable?.trim()) {
-        issues.push({ code: "question_no_variable", severity: "error", message: `Question "${labelOf(node)}" must store its answer in a variable.`, nodeId: node.id });
+        // A warning, not a blocker. A question with no name still asks, still waits for
+        // the reply and still moves on — the answer is simply not kept, which is a
+        // legitimate thing to want and not a reason to refuse to publish a whole flow.
+        // It was an error, and an author who did not need three of their answers could
+        // not publish at all.
+        issues.push({ code: "question_no_variable", severity: "warning", message: `Question "${labelOf(node)}" does not save the answer, so it is used once and then forgotten.`, nodeId: node.id });
       } else {
         const variable = d.variable.trim();
         if (variableOwners.has(variable)) {

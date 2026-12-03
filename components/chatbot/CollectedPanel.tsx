@@ -84,7 +84,7 @@ export function CollectedPanel({ nodes, onFocus }: { nodes: FlowNode[]; onFocus?
         </span>
         {unnamed > 0 && (
           <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
-            {unnamed} unnamed
+            {unnamed} not saved
           </span>
         )}
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")} aria-hidden />
@@ -110,7 +110,8 @@ export function CollectedPanel({ nodes, onFocus }: { nodes: FlowNode[]; onFocus?
                 ) : (
                   <p className="mt-0.5 flex items-start gap-1 text-[11px] text-amber-700">
                     <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                    No name, so this answer is used once and then thrown away.
+                    Not saved — the answer is used once and then forgotten. Fine if you
+                    do not need it; give it a name to keep it.
                   </p>
                 )}
                 </button>
