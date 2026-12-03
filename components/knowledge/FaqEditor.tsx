@@ -358,7 +358,9 @@ export function FaqEditor({
   const offCount = rows.filter((row) => row.off).length;
   const pickedOnPage = visible.filter(({ index }) => picked.has(index)).length;
   const allPagePicked = visible.length > 0 && pickedOnPage === visible.length;
-  const [showApproved, setShowApproved] = useState(false);
+  // Open by default. They were asked to be shown below the queue, and a header with a
+  // count and nothing under it is not showing them.
+  const [showApproved, setShowApproved] = useState(true);
 
   // The queue, then a divider, then the approved pile when it is open. One list rather
   // than two so the row markup exists once.
