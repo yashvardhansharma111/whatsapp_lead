@@ -95,6 +95,18 @@ export function ApiFields({
 
   const sendsBody = (data.method ?? "GET") !== "GET";
 
+  // Default is to keep everything: an integration almost always wants more than one
+  // field, and naming each by hand is the thing this step was being complained about.
+  const capture = data.capture ?? (data.pick?.trim() ? "one" : "all");
+  const kept = new Set(data.fields ?? []);
+  const prefix = data.saveAs?.trim();
+  const varName = (path: string) => (prefix ? `${prefix}.${path}` : path);
+
+  // What the steps below will actually see, from the last test or from what was ticked.
+  const names = (
+    capture === "some" ? [...kept] : (result?.fields.map((f) => f.path) ?? data.responseFields ?? [])
+  ).map(varName);
+
   async function sendTest() {
     setTesting(true);
     setResult(null);
@@ -114,7 +126,11 @@ export function ApiFields({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? json?.message ?? "The test could not be sent");
-      setResult((json?.data ?? json) as TestResult);
+      const answer = (json?.data ?? json) as TestResult;
+      setResult(answer);
+      // Kept on the step so the steps below can list these names without calling the API
+      // again every time somebody opens their panel.
+      if (answer.fields.length) set({ responseFields: answer.fields.map((f) => f.path) });
     } catch (e) {
       setResult({ ok: false, status: 0, ms: 0, body: "", fields: [], error: (e as Error).message });
     } finally {
@@ -331,24 +347,41 @@ export function ApiFields({
             {result.fields.length > 0 && (
               <div className="mt-2">
                 <p className="text-[11px] font-medium text-slate-600">
-                  Which part of the answer should this step keep?
+                  {capture === "one"
+                    ? "Which single value should this step keep?"
+                    : capture === "some"
+                      ? "Tick the fields to keep. Each becomes a variable under its own name."
+                      : "Every one of these becomes a variable under the API's own name."}
                 </p>
                 <div className="mt-1 space-y-1">
                   {result.fields.map((f) => {
-                    const chosen = (data.pick ?? "") === f.path;
+                    const chosen =
+                      capture === "one" ? (data.pick ?? "") === f.path
+                      : capture === "some" ? kept.has(f.path)
+                      : true;
                     return (
                       <button
                         key={f.path}
                         type="button"
-                        onClick={() => set({ pick: chosen ? "" : f.path, ...(data.saveAs ? {} : { saveAs: f.path.split(".").pop()!.replace(/[^\w]/g, "") }) })}
+                        disabled={capture === "all"}
+                        onClick={() => {
+                          if (capture === "one") {
+                            set({ pick: chosen ? "" : f.path });
+                            return;
+                          }
+                          const next = new Set(kept);
+                          if (next.has(f.path)) next.delete(f.path); else next.add(f.path);
+                          set({ capture: "some", fields: [...next] });
+                        }}
                         className={cn(
                           "flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[11px] transition",
                           chosen
                             ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                             : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300",
+                          capture === "all" && "cursor-default",
                         )}
                       >
-                        <span className="shrink-0 font-mono">{f.path}</span>
+                        <span className="shrink-0 font-mono">{varName(f.path)}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-400">{f.value}</span>
                         {chosen && <Check className="h-3 w-3 shrink-0 text-emerald-600" />}
                       </button>
@@ -367,35 +400,86 @@ export function ApiFields({
         )}
       </div>
 
-      <Field label="Keep the answer as" htmlFor="np-saveas">
-        <input
-          id="np-saveas"
+      <div>
+        <span className="mb-1.5 block text-sm font-medium text-slate-700">What to keep from the answer</span>
+        <select
           className={inputClass}
-          value={data.saveAs ?? ""}
-          onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })}
-          placeholder="reference"
-        />
+          value={capture}
+          onChange={(e) => set({ capture: e.target.value as ApiNodeData["capture"] })}
+        >
+          <option value="all">Everything — each field becomes a variable</option>
+          <option value="some">Only the fields I tick</option>
+          <option value="one">A single value</option>
+        </select>
         <p className="mt-1 text-[11px] leading-snug text-slate-400">
-          Later steps use it as{" "}
-          <span className="font-mono">{"{{"}{data.saveAs || "reference"}{"}}"}</span>.
-          {data.pick ? <> Taken from <span className="font-mono">{data.pick}</span> of the answer.</> : null}
+          {capture === "one"
+            ? "For an API that answers with one thing. Everything else in the response is dropped."
+            : "The API's own field names are used, so a response with \u201ctoken\u201d gives the steps below {{token}} — nothing to name by hand."}
         </p>
-      </Field>
+      </div>
 
-      {!data.pick && (
-        <Field label="Which field of the answer (optional)" htmlFor="np-pick">
-          <input
-            id="np-pick"
-            className={cn(inputClass, "font-mono text-sm")}
-            value={data.pick ?? ""}
-            onChange={(e) => set({ pick: e.target.value })}
-            placeholder="token"
-          />
-          <p className="mt-1 text-[11px] leading-snug text-slate-400">
-            Easier to press <b>Send test</b> above and pick it from the answer. Left empty,
-            the whole response is kept, which in a message reads as raw JSON.
-          </p>
-        </Field>
+      {capture === "one" ? (
+        <>
+          <Field label="Keep it as" htmlFor="np-saveas">
+            <input
+              id="np-saveas"
+              className={inputClass}
+              value={data.saveAs ?? ""}
+              onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })}
+              placeholder="reference"
+            />
+            <p className="mt-1 text-[11px] leading-snug text-slate-400">
+              Later steps use it as{" "}
+              <span className="font-mono">{"{{"}{data.saveAs || "reference"}{"}}"}</span>.
+            </p>
+          </Field>
+          <Field label="Which field of the answer" htmlFor="np-pick">
+            <input
+              id="np-pick"
+              className={cn(inputClass, "font-mono text-sm")}
+              value={data.pick ?? ""}
+              onChange={(e) => set({ pick: e.target.value })}
+              placeholder="token"
+            />
+            <p className="mt-1 text-[11px] leading-snug text-slate-400">
+              Easier to press <b>Send test</b> above and pick it from the answer. Left
+              empty, the whole response is kept as text.
+            </p>
+          </Field>
+        </>
+      ) : (
+        <>
+          {names.length > 0 && (
+            <div className="rounded-lg border border-slate-200 p-2.5">
+              <p className="text-[11px] font-medium text-slate-600">
+                The steps below this one will have:
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {names.map((n) => (
+                  <span key={n} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                    {"{{"}{n}{"}}"}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <Field label="Put a word in front of each name (optional)" htmlFor="np-prefix">
+            <input
+              id="np-prefix"
+              className={inputClass}
+              value={data.saveAs ?? ""}
+              onChange={(e) => set({ saveAs: e.target.value.replace(/[^\w]/g, "") })}
+              placeholder="crm"
+            />
+            <p className="mt-1 text-[11px] leading-snug text-slate-400">
+              Only needed when two API steps in this flow return the same field name.
+              {data.saveAs?.trim()
+                ? <> With this, <span className="font-mono">token</span> becomes <span className="font-mono">{data.saveAs.trim()}.token</span>.</>
+                : " Left empty, the API's own names are used as they come."}
+            </p>
+          </Field>
+        </>
       )}
 
       <Field label="Give up after (seconds)" htmlFor="np-timeout">

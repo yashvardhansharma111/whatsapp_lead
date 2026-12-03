@@ -78,8 +78,28 @@ function producedBy(node: FlowNode): { name: string; hint?: string }[] {
       return str(d.saveAs) ? [{ name: str(d.saveAs), hint: "The option they picked" }] : [];
     case "set_variable":
       return str(d.variable) ? [{ name: str(d.variable) }] : [];
-    case "api":
-      return str(d.saveAs) ? [{ name: str(d.saveAs), hint: "What the call returned" }] : [];
+    case "api": {
+      // An API step usually keeps the whole answer now, so what it produces is the
+      // response's own field names — remembered from the last test rather than guessed.
+      const capture = str(d.capture) || (str(d.pick) ? "one" : "all");
+      const prefix = str(d.saveAs);
+      const named = (path: string) => (prefix ? `${prefix}.${path}` : path);
+
+      if (capture === "one") {
+        return prefix ? [{ name: prefix, hint: "What the call returned" }] : [];
+      }
+
+      const chosen = capture === "some" ? (Array.isArray(d.fields) ? d.fields as string[] : []) : null;
+      const known = Array.isArray(d.responseFields) ? d.responseFields as string[] : [];
+      const paths = (chosen ?? known).map((p) => String(p).trim()).filter(Boolean);
+
+      if (paths.length === 0) {
+        // Nothing has been tested yet, so the best that can honestly be offered is the
+        // prefix if one was set.
+        return prefix ? [{ name: prefix, hint: "Send a test on this step to list its fields" }] : [];
+      }
+      return paths.map((path) => ({ name: named(path), hint: "From the API's answer" }));
+    }
     case "ai":
       return str(d.saveAs) ? [{ name: str(d.saveAs), hint: "What the AI wrote" }] : [];
     case "qualify_lead":
