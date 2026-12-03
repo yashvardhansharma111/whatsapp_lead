@@ -33,6 +33,18 @@ export interface DocFaq {
    */
   off?: boolean;
   /**
+   * Checked by a person and signed off.
+   *
+   * A generated list arrives fifteen at a time and the job is to read each one — which
+   * means the pile that still needs reading has to be visibly separate from the pile that
+   * is done, or the second pass starts at the top again. Approved ones drop out of the
+   * queue and sit below it.
+   *
+   * It is a review state, not a gate: whether a question is sent to a customer is `off`,
+   * so approving changes nothing about what the bot does with it.
+   */
+  approved?: boolean;
+  /**
    * Which document the answer came from. Only set on multi-document sets, where
    * "the document" is ambiguous and knowing which of three PDFs a claim came out
    * of is the difference between a citation and a rumour.

@@ -24,8 +24,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CheckCheck,
   Eye,
   EyeOff,
   Loader2,
@@ -332,10 +334,18 @@ export function FaqEditor({
     setDirty(true);
   }, []);
 
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  // Each row keeps its real index, because everything that edits one — approve, delete,
+  // re-answer — addresses it by position in `rows`, not by position on screen.
+  const indexed = rows.map((row, index) => ({ row, index }));
+  const pending  = indexed.filter(({ row }) => !row.approved);
+  const approved = indexed.filter(({ row }) => row.approved);
+
+  // Paging runs over what is left to read. The approved pile is a reference list, folded
+  // away, and putting it in the same pagination would push the queue onto page two.
+  const pageCount = Math.max(1, Math.ceil(pending.length / PAGE_SIZE));
   const safePage  = Math.min(page, pageCount - 1);
   const pageStart = safePage * PAGE_SIZE;
-  const visible   = rows.slice(pageStart, pageStart + PAGE_SIZE);
+  const visible   = pending.slice(pageStart, pageStart + PAGE_SIZE);
 
   const togglePick = useCallback((index: number, on: boolean) => {
     setPicked((current) => {
@@ -346,8 +356,17 @@ export function FaqEditor({
   }, []);
 
   const offCount = rows.filter((row) => row.off).length;
-  const pickedOnPage = visible.filter((_, i) => picked.has(pageStart + i)).length;
+  const pickedOnPage = visible.filter(({ index }) => picked.has(index)).length;
   const allPagePicked = visible.length > 0 && pickedOnPage === visible.length;
+  const [showApproved, setShowApproved] = useState(false);
+
+  // The queue, then a divider, then the approved pile when it is open. One list rather
+  // than two so the row markup exists once.
+  const shown: { row: DocFaq; index: number }[] = [
+    ...visible,
+    ...(approved.length > 0 ? [{ row: rows[0], index: -1 }] : []),
+    ...(showApproved ? approved : []),
+  ];
 
   const busy = running || saving || busyIndex !== null;
 
@@ -386,8 +405,8 @@ export function FaqEditor({
                 const on = e.target.checked;
                 setPicked((current) => {
                   const next = new Set(current);
-                  visible.forEach((_, i) => {
-                    if (on) next.add(pageStart + i); else next.delete(pageStart + i);
+                  visible.forEach(({ index }) => {
+                    if (on) next.add(index); else next.delete(index);
                   });
                   return next;
                 });
@@ -399,6 +418,19 @@ export function FaqEditor({
 
           {picked.size > 0 && (
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => {
+                  setRows((current) => current.map((row, i) => (picked.has(i) ? { ...row, approved: true } : row)));
+                  setPicked(new Set());
+                  setDirty(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-white disabled:opacity-50"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Approve
+              </button>
               <button
                 type="button"
                 disabled={disabled || busy}
@@ -459,9 +491,40 @@ export function FaqEditor({
         </div>
       )}
 
+      {pending.length > 0 && approved.length > 0 && (
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Still to check — {pending.length}
+        </p>
+      )}
+
+      {pending.length === 0 && approved.length > 0 && (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Every question has been checked. Generate more, or open the approved list below
+          to change one.
+        </p>
+      )}
+
       <ol className="space-y-3">
-        {visible.map((row, offset) => {
-          const index = pageStart + offset;
+        {shown.map(({ row, index }) => {
+          // The divider between the queue and the pile that is done.
+          if (index < 0) {
+            return (
+              <li key="approved-divider">
+                <button
+                  type="button"
+                  onClick={() => setShowApproved((v) => !v)}
+                  aria-expanded={showApproved}
+                  className="flex w-full items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-left transition hover:bg-slate-100"
+                >
+                  <CheckCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                  <span className="flex-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Approved — {approved.length}
+                  </span>
+                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform", showApproved && "rotate-180")} aria-hidden />
+                </button>
+              </li>
+            );
+          }
           const answering = busyIndex === index;
           const off = Boolean(row.off);
           return (
@@ -471,6 +534,7 @@ export function FaqEditor({
                 "rounded-xl border p-4 transition",
                 answering ? "border-emerald-300 bg-white ring-2 ring-emerald-50"
                   : off ? "border-dashed border-slate-200 bg-slate-50"
+                  : row.approved ? "border-emerald-200 bg-emerald-50/30"
                   : "border-slate-200 bg-white",
               )}
             >
@@ -516,6 +580,25 @@ export function FaqEditor({
                     main thing anyone does here, and a control you have to
                     discover by accident is not one people use. */}
                 <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    title={row.approved ? "Put it back in the queue" : "I have checked this one"}
+                    aria-label={row.approved ? `Unapprove question ${index + 1}` : `Approve question ${index + 1}`}
+                    aria-pressed={Boolean(row.approved)}
+                    disabled={disabled || answering}
+                    onClick={() => {
+                      patch(index, { approved: !row.approved });
+                      setDirty(true);
+                    }}
+                    className={cn(
+                      "rounded-lg p-1.5 transition disabled:opacity-40",
+                      row.approved
+                        ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                        : "text-slate-400 hover:bg-emerald-50 hover:text-emerald-700",
+                    )}
+                  >
+                    <CheckCheck className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     title="Edit this question"
@@ -683,7 +766,7 @@ export function FaqEditor({
       {pageCount > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <p className="text-xs text-slate-500 tabular-nums">
-            {pageStart + 1}–{Math.min(rows.length, pageStart + PAGE_SIZE)} of {rows.length}
+            {pageStart + 1}–{Math.min(pending.length, pageStart + PAGE_SIZE)} of {pending.length} to check
           </p>
           <div className="flex items-center gap-1">
             <button

@@ -333,7 +333,12 @@ function CollectionList({
   const sets = collections.filter((c) => c.kind === "set");
 
   return (
-    <Card className="overflow-hidden p-0 lg:sticky lg:top-6">
+    // Sticky, and bounded. It was sticky with no height limit and `overflow-hidden` on
+    // the same element: with a long document list the card ran past the bottom of the
+    // viewport, and a sticky box taller than its scrollport is where browsers start
+    // repainting the page in pieces as you scroll. It now stops at the viewport and
+    // scrolls its own contents.
+    <Card className="p-0 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto scrollbar-slim">
       <Section title="Documents" icon={FileText} count={documents.length}>
         {documents.map((c) => (
           <CollectionRow
