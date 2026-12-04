@@ -39,7 +39,7 @@ const labelCls = "mb-1.5 block text-sm font-medium text-slate-700";
 
 export function PropertiesPanel({
   variables = [],
-  createsLead = false,
+  takesAnEnquiry = false,
   node,
   flowId,
   localOnly,
@@ -50,8 +50,8 @@ export function PropertiesPanel({
 }: {
   /** What this step may refer to: the built-ins plus whatever its ancestors store. */
   variables?: FlowVariable[];
-  /** Whether any step in the flow files a lead — it decides one Start default. */
-  createsLead?: boolean;
+  /** Whether the flow asks the customer anything — it decides one Start default. */
+  takesAnEnquiry?: boolean;
   node: FlowNode | null;
   flowId: string;
   localOnly: boolean;
@@ -108,7 +108,7 @@ export function PropertiesPanel({
         </Field>
 
         {node.type === "start" && (
-          <StartFields data={data as StartNodeData} set={set} createsLead={createsLead} />
+          <StartFields data={data as StartNodeData} set={set} takesAnEnquiry={takesAnEnquiry} />
         )}
         {node.type === "start" && (data as StartNodeData).triggerType === "WEBHOOK" && !localOnly && (
           <WebhookFields flowId={flowId} />
@@ -203,8 +203,8 @@ const RERUN_HINT: Record<string, string> = {
 function StartFields({
   data,
   set,
-  createsLead,
-}: { data: StartNodeData; set: Setter; createsLead: boolean }) {
+  takesAnEnquiry,
+}: { data: StartNodeData; set: Setter; takesAnEnquiry: boolean }) {
   const type = data.triggerType ?? "KEYWORD";
   const keywords = data.keywords ?? [];
   const rerun = data.rerun ?? "always";
@@ -267,7 +267,7 @@ function StartFields({
         <input
           type="checkbox"
           className="mt-0.5"
-          checked={data.skipWithOpenLead ?? createsLead}
+          checked={data.skipWithOpenLead ?? takesAnEnquiry}
           onChange={(e) => set({ skipWithOpenLead: e.target.checked })}
         />
         <span className="text-xs leading-snug text-slate-600">
@@ -276,8 +276,8 @@ function StartFields({
             For a flow that collects details from someone new. Anyone whose enquiry is
             still open is left to the assistant or to an agent, instead of being asked
             everything a second time.
-            {data.skipWithOpenLead === undefined && createsLead
-              ? " On by default, because this flow files a lead."
+            {data.skipWithOpenLead === undefined && takesAnEnquiry
+              ? " On by default, because this flow takes an enquiry."
               : ""}
           </span>
         </span>
