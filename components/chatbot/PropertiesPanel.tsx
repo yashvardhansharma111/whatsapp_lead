@@ -39,6 +39,7 @@ const labelCls = "mb-1.5 block text-sm font-medium text-slate-700";
 
 export function PropertiesPanel({
   variables = [],
+  createsLead = false,
   node,
   flowId,
   localOnly,
@@ -49,6 +50,8 @@ export function PropertiesPanel({
 }: {
   /** What this step may refer to: the built-ins plus whatever its ancestors store. */
   variables?: FlowVariable[];
+  /** Whether any step in the flow files a lead — it decides one Start default. */
+  createsLead?: boolean;
   node: FlowNode | null;
   flowId: string;
   localOnly: boolean;
@@ -104,7 +107,9 @@ export function PropertiesPanel({
           />
         </Field>
 
-        {node.type === "start" && <StartFields data={data as StartNodeData} set={set} />}
+        {node.type === "start" && (
+          <StartFields data={data as StartNodeData} set={set} createsLead={createsLead} />
+        )}
         {node.type === "start" && (data as StartNodeData).triggerType === "WEBHOOK" && !localOnly && (
           <WebhookFields flowId={flowId} />
         )}
@@ -195,7 +200,11 @@ const RERUN_HINT: Record<string, string> = {
   once:   "They go through this flow once and never again.",
 };
 
-function StartFields({ data, set }: { data: StartNodeData; set: Setter }) {
+function StartFields({
+  data,
+  set,
+  createsLead,
+}: { data: StartNodeData; set: Setter; createsLead: boolean }) {
   const type = data.triggerType ?? "KEYWORD";
   const keywords = data.keywords ?? [];
   const rerun = data.rerun ?? "always";
@@ -251,6 +260,28 @@ function StartFields({ data, set }: { data: StartNodeData; set: Setter }) {
           <p className="text-[11px] leading-snug text-slate-400">{RERUN_HINT[rerun]}</p>
         </div>
       )}
+
+      {/* The complaint this exists for: a customer whose enquiry was taken yesterday
+          wrote "hello" and was asked their name again, as though nobody had met them. */}
+      <label className="flex cursor-pointer items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={data.skipWithOpenLead ?? createsLead}
+          onChange={(e) => set({ skipWithOpenLead: e.target.checked })}
+        />
+        <span className="text-xs leading-snug text-slate-600">
+          Skip customers who already have an open enquiry
+          <span className="mt-0.5 block text-[11px] text-slate-400">
+            For a flow that collects details from someone new. Anyone whose enquiry is
+            still open is left to the assistant or to an agent, instead of being asked
+            everything a second time.
+            {data.skipWithOpenLead === undefined && createsLead
+              ? " On by default, because this flow files a lead."
+              : ""}
+          </span>
+        </span>
+      </label>
 
       <div className="space-y-2">
         <span className={labelCls}>Wait for an answer for</span>

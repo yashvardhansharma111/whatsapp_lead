@@ -825,6 +825,7 @@ function FlowCanvas({
 
         <PropertiesPanel
           variables={availableVariables}
+          createsLead={nodes.some((n) => n.type === "create_lead" || n.type === "qualify_lead")}
           node={selectedNode as never}
           flowId={flowId}
           localOnly={localOnly}
