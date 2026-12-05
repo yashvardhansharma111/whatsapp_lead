@@ -527,26 +527,33 @@ function resumeMenu(
   const limit = Math.max(1, d.maxAttempts ?? 2);
   const fallback = d.fallback ?? "repeat";
 
-  if (attempts > limit && fallback !== "repeat") {
-    if (fallback === "handoff") {
-      return {
-        nextId: null,
-        result: {
-          actions: [{ type: "handoff", nodeId: node.id, handoff: { note: "Customer could not pick a menu option" } }],
-          variables,
-          stoppedAtNodeId: node.id,
-          awaitingQuestionId: null,
-          status: "ended",
-          handoff: true,
-        },
-      };
-    }
+  // The limit applies whatever the fallback is.
+  //
+  // It used to be skipped entirely for "repeat" — the default, and the one every menu
+  // built in the UI carries — so maxAttempts was a knob that did nothing and a customer
+  // typing anything but an option got the same menu back forever, with no way out of it.
+  // A menu re-sent a third time is not going to work the fourth; a person is the answer.
+  if (attempts > limit) {
     // branch — leave via the reserved "No match" handle, if one is wired.
-    const out = nextNodeId(doc, node.id, MENU_NO_MATCH_HANDLE);
-    if (out) {
-      variables[MENU_ATTEMPTS_VAR] = "0";
-      return { nextId: out };
+    if (fallback !== "handoff") {
+      const out = nextNodeId(doc, node.id, MENU_NO_MATCH_HANDLE);
+      if (out) {
+        variables[MENU_ATTEMPTS_VAR] = "0";
+        return { nextId: out };
+      }
     }
+    variables[MENU_ATTEMPTS_VAR] = "0";
+    return {
+      nextId: null,
+      result: {
+        actions: [{ type: "handoff", nodeId: node.id, handoff: { note: "Customer could not pick a menu option" } }],
+        variables,
+        stoppedAtNodeId: node.id,
+        awaitingQuestionId: null,
+        status: "ended",
+        handoff: true,
+      },
+    };
   }
 
   // Ask again, saying what went wrong first. Repeating the menu with no

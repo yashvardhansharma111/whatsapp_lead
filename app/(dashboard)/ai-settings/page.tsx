@@ -28,7 +28,7 @@ import {
   inputClass,
   selectClass,
 } from "@/components/ui";
-import { Toggle } from "@/components/ui/Toggle";
+import { ChipInput } from "@/components/ui/ChipInput";
 import { HandoverSettingsCard } from "@/components/settings/HandoverSettingsCard";
 import { LeadQualificationCard } from "@/components/settings/LeadQualificationCard";
 import {
@@ -95,29 +95,33 @@ function SettingsCard({
   );
 }
 
-function ToggleRow({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 px-3 py-2.5">
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-slate-800">{label}</span>
-        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
-      </span>
-      <Toggle checked={checked} onChange={onChange} label={label} />
-    </div>
-  );
-}
-
 const sliderClass = "h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-emerald-600";
+
+type AiMode = "off" | "draft" | "auto";
+
+const AI_MODES: { id: AiMode; label: string; hint: string }[] = [
+  { id: "off",   label: "Off",           hint: "The assistant does nothing." },
+  { id: "draft", label: "Draft only",    hint: "It writes a reply; an agent sends it." },
+  { id: "auto",  label: "Automatically", hint: "It answers the customer itself." },
+];
+
+const AI_TRIGGERS: { id: string; label: string; hint: string }[] = [
+  {
+    id: "INBOUND",
+    label: "Every message",
+    hint: "Anything a chatbot flow did not already handle.",
+  },
+  {
+    id: "FIRST_MESSAGE",
+    label: "Only a contact's first message",
+    hint: "A new customer gets an instant answer; a returning one waits for an agent.",
+  },
+  {
+    id: "KEYWORD",
+    label: "Only when a keyword matches",
+    hint: "Everything else goes to an agent untouched.",
+  },
+];
 
 /** A required select, rendered from one of the option tables in lib/aiInstructions. */
 function InstructionSelect({
@@ -177,6 +181,8 @@ const INITIAL = {
   memoryMinutes: 720,
   autoReply: true,
   replyDelay: 3,
+  aiTrigger: "INBOUND",
+  aiKeywords: [] as string[],
   offHoursOnly: false,
   personality: PERSONALITIES[0],
   systemPrompt: DEFAULT_PROMPT,
@@ -200,6 +206,8 @@ export default function AISettingsPage() {
         autoReplyDelay: number; aiPersonality: string | null;
         aiTemperature: number | null; aiMaxTokens: number | null;
         aiMemoryMinutes: number | null;
+        aiTrigger: string | null; aiTriggerKeywords: string[] | null;
+        aiOffHoursOnly: boolean | null;
         aiSystemPrompt: string | null; offHoursMessage: string | null;
         aiInstructions: unknown; businessName: string | null;
         provider: "openrouter" | "groq"; defaultModel: string;
@@ -223,6 +231,9 @@ export default function AISettingsPage() {
       model: aiData.aiModel?.includes("/") ? aiData.aiModel : "",
       autoReply: aiData.autoReply,
       replyDelay: aiData.autoReplyDelay,
+      aiTrigger: aiData.aiTrigger ?? f.aiTrigger,
+      aiKeywords: aiData.aiTriggerKeywords ?? f.aiKeywords,
+      offHoursOnly: aiData.aiOffHoursOnly ?? f.offHoursOnly,
       personality: aiData.aiPersonality ?? f.personality,
       temperature: aiData.aiTemperature ?? f.temperature,
       maxTokens: aiData.aiMaxTokens ?? f.maxTokens,
@@ -260,6 +271,9 @@ export default function AISettingsPage() {
           memoryMinutes: aiData.aiMemoryMinutes ?? INITIAL.memoryMinutes,
           systemPrompt: aiData.aiSystemPrompt ?? INITIAL.systemPrompt,
           instructions: parseInstructions(aiData.aiInstructions) ?? INITIAL.instructions,
+          aiTrigger: aiData.aiTrigger ?? INITIAL.aiTrigger,
+          aiKeywords: aiData.aiTriggerKeywords ?? INITIAL.aiKeywords,
+          offHoursOnly: aiData.aiOffHoursOnly ?? INITIAL.offHoursOnly,
           offHoursMessage: aiData.offHoursMessage ?? INITIAL.offHoursMessage,
         }
       : null;
@@ -269,6 +283,9 @@ export default function AISettingsPage() {
       form.model !== savedSnapshot.model ||
       form.autoReply !== savedSnapshot.autoReply ||
       form.replyDelay !== savedSnapshot.replyDelay ||
+      form.aiTrigger !== savedSnapshot.aiTrigger ||
+      form.offHoursOnly !== savedSnapshot.offHoursOnly ||
+      JSON.stringify(form.aiKeywords) !== JSON.stringify(savedSnapshot.aiKeywords) ||
       form.personality !== savedSnapshot.personality ||
       form.temperature !== savedSnapshot.temperature ||
       form.maxTokens !== savedSnapshot.maxTokens ||
@@ -282,6 +299,12 @@ export default function AISettingsPage() {
   // Blocking the save is the point: a half-written instruction set is what produced the vague,
   // drifting replies this section exists to fix, and silently saving one would just move the
   // problem to the customer's chat window.
+  // The two stored flags, read as the one choice the screen offers.
+  const aiMode: AiMode = !form.aiEnabled ? "off" : form.autoReply ? "auto" : "draft";
+  const autoOn = aiMode === "auto";
+  const setAiMode = (m: AiMode) =>
+    setForm((f) => ({ ...f, aiEnabled: m !== "off", autoReply: m === "auto" }));
+
   const instructionErrors = missingFields(form.instructions);
   const instructionsValid = Object.keys(instructionErrors).length === 0;
 
@@ -305,6 +328,9 @@ export default function AISettingsPage() {
         aiModel: form.model,
         autoReply: form.autoReply,
         autoReplyDelay: form.replyDelay,
+        aiTrigger: form.aiTrigger,
+        aiTriggerKeywords: form.aiKeywords,
+        aiOffHoursOnly: form.offHoursOnly,
         aiPersonality: form.personality,
         aiTemperature: form.temperature,
         aiMaxTokens: form.maxTokens,
@@ -504,12 +530,38 @@ export default function AISettingsPage() {
           title="AI Assistant"
           description="The model that drafts and sends replies."
         >
-          <ToggleRow
-            label="Enable AI assistant"
-            hint="Turn this off to disable every AI feature at once."
-            checked={form.aiEnabled}
-            onChange={(v) => set("aiEnabled", v)}
-          />
+          {/* One choice, where there used to be two toggles that had to agree.
+              "Enable AI assistant" and "Auto-reply to inbound messages" were separate
+              switches, and a reply needed both of them on — so the common complaint was
+              that the assistant was on and still answered nobody. These are the three
+              states those two switches could usefully be in. */}
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium text-slate-800">AI replies</span>
+            <div className="grid gap-1.5 sm:grid-cols-3">
+              {AI_MODES.map((m) => {
+                const active = aiMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setAiMode(m.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-lg border px-3 py-2.5 text-left transition",
+                      active
+                        ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500"
+                        : "border-slate-200 hover:border-slate-300",
+                    )}
+                  >
+                    <span className={cn("block text-sm font-medium", active ? "text-emerald-800" : "text-slate-800")}>
+                      {m.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{m.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <Field label="Model" htmlFor="ai-model">
             <select
@@ -599,15 +651,51 @@ export default function AISettingsPage() {
         {/* ── Auto-Reply ───────────────────────────────────────────────────── */}
         <SettingsCard
           icon={Reply}
-          title="Auto-Reply"
-          description="When the AI answers without an agent in the loop."
+          title="When the assistant answers"
+          description="Which messages it picks up, and how quickly."
         >
-          <ToggleRow
-            label="Auto-reply to inbound messages"
-            hint="The AI replies automatically as soon as a message arrives."
-            checked={form.autoReply}
-            onChange={(v) => set("autoReply", v)}
-          />
+          {!autoOn && (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              These apply once AI replies is set to <strong>Automatically</strong>.
+            </p>
+          )}
+
+          {/* A flow's Start step has had eight trigger choices all along; the assistant
+              had none, so "on" meant every message a flow did not take. That is right
+              for a business running the bot as its front door and wrong for one whose
+              agents want the first word. */}
+          <Field label="Reply to" htmlFor="ai-trigger">
+            <select
+              id="ai-trigger"
+              value={form.aiTrigger}
+              disabled={!autoOn}
+              onChange={(e) => set("aiTrigger", e.target.value)}
+              className={cn(inputClass, "disabled:bg-slate-50 disabled:text-slate-400")}
+            >
+              {AI_TRIGGERS.map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">
+              {AI_TRIGGERS.find((t) => t.id === form.aiTrigger)?.hint}
+            </p>
+          </Field>
+
+          {form.aiTrigger === "KEYWORD" && (
+            <Field label="Keywords">
+              <ChipInput
+                inputId="ai-keywords"
+                values={form.aiKeywords}
+                onChange={(v) => set("aiKeywords", v)}
+                placeholder="Type a word and press Enter"
+                normalise={(raw) => raw.trim().toLowerCase()}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Matched anywhere in the message, ignoring case. With none listed the
+                assistant answers everything, rather than falling silent.
+              </p>
+            </Field>
+          )}
 
           <Field label="Reply delay" htmlFor="ai-delay">
             <div className="flex items-center gap-3">
@@ -618,7 +706,7 @@ export default function AISettingsPage() {
                 max={30}
                 step={1}
                 value={form.replyDelay}
-                disabled={!form.autoReply}
+                disabled={!autoOn}
                 onChange={(e) => set("replyDelay", Number(e.target.value))}
                 className={sliderClass}
               />
@@ -635,7 +723,7 @@ export default function AISettingsPage() {
             <input
               type="checkbox"
               checked={form.offHoursOnly}
-              disabled={!form.autoReply}
+              disabled={!autoOn}
               onChange={(e) => set("offHoursOnly", e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
             />
