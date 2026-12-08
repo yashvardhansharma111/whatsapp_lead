@@ -80,6 +80,10 @@ interface TenantDetail {
     cancelledAt: string | null;
     /** Present while Stripe is still billing this workspace for something. */
     stripeSubId?: string | null;
+    /** AI tokens spent this period, and the super-admin overrides on top of the plan. */
+    aiTokensUsed?: number;
+    aiTokensGranted?: number;
+    aiTokensUnlimited?: boolean;
     /** Set when an admin pinned this plan by hand; Stripe no longer writes to the row. */
     planLockedAt?: string | null;
     plan: AdminPlan;
@@ -115,6 +119,10 @@ type AssignForm = {
   currentPeriodEnd: string;
   trialEndsAt: string;
   resetUsage: boolean;
+  /** Lift the token limit for this account alone, whatever its plan says. */
+  aiTokensUnlimited: boolean;
+  /** Tokens handed over for nothing, spent once the plan's allowance runs out. */
+  aiTokensGranted: string;
 };
 
 /** Date → the yyyy-mm-dd a date input expects, or "" when there is no date. */
@@ -676,6 +684,8 @@ function AssignPlanPanel({ tenant }: { tenant: TenantDetail }) {
     currentPeriodEnd: toDateInput(sub?.currentPeriodEnd),
     trialEndsAt: toDateInput(sub?.trialEndsAt),
     resetUsage: false,
+    aiTokensUnlimited: Boolean(sub?.aiTokensUnlimited),
+    aiTokensGranted: String(sub?.aiTokensGranted ?? 0),
   }));
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -727,6 +737,8 @@ function AssignPlanPanel({ tenant }: { tenant: TenantDetail }) {
         ...(form.currentPeriodEnd && { currentPeriodEnd: form.currentPeriodEnd }),
         trialEndsAt: form.trialEndsAt || null,
         resetUsage: form.resetUsage,
+        aiTokensUnlimited: form.aiTokensUnlimited,
+        aiTokensGranted: Math.max(0, Math.trunc(Number(form.aiTokensGranted) || 0)),
       },
       {
         onSuccess: (data) => {
@@ -870,6 +882,66 @@ function AssignPlanPanel({ tenant }: { tenant: TenantDetail }) {
             </span>
           </span>
         </label>
+
+        {/* AI tokens, where the plan's own limit can be lifted for one account.
+            The plan is left alone on purpose: an exemption written onto the plan would
+            quietly follow every other customer on that tier, and an exemption that
+            disappears the next time somebody changes plan is not an exemption. */}
+        <div className="space-y-2.5 rounded-lg border border-slate-200 p-3">
+          <p className="text-xs font-semibold text-slate-700">AI tokens</p>
+          <p className="text-[11px] leading-snug text-slate-500">
+            This plan allows{" "}
+            <strong>
+              {selected
+                ? selected.aiTokenLimit > 0
+                  ? `${selected.aiTokenLimit.toLocaleString("en-IN")} tokens / period`
+                  : "unlimited tokens"
+                : "—"}
+            </strong>
+            {selected && selected.aiTokensPerChat > 0 && (
+              <>, capped at {selected.aiTokensPerChat.toLocaleString("en-IN")} per chat</>
+            )}
+            . Used so far this period:{" "}
+            <strong>{(sub?.aiTokensUsed ?? 0).toLocaleString("en-IN")}</strong>.
+          </p>
+
+          <label className="flex cursor-pointer items-start gap-2.5">
+            <input
+              type="checkbox"
+              checked={form.aiTokensUnlimited}
+              onChange={(e) => setForm((f) => ({ ...f, aiTokensUnlimited: e.target.checked }))}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#0B6E4F] focus:ring-emerald-200"
+            />
+            <span>
+              <span className="text-sm font-medium text-slate-800">Unlimited AI tokens</span>
+              <span className="mt-0.5 block text-[11px] text-slate-500">
+                Ignores the plan&rsquo;s token limit for this account only, and survives a
+                later plan change.
+              </span>
+            </span>
+          </label>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-500" htmlFor="ap-granted">
+              Free tokens granted
+            </label>
+            <input
+              id="ap-granted"
+              type="number"
+              min={0}
+              step={1000}
+              value={form.aiTokensGranted}
+              disabled={form.aiTokensUnlimited}
+              onChange={(e) => setForm((f) => ({ ...f, aiTokensGranted: e.target.value }))}
+              className={cn(adminInputClass, "disabled:bg-slate-50 disabled:text-slate-400")}
+            />
+            <p className="mt-1 text-[11px] leading-snug text-slate-500">
+              Spent once the plan&rsquo;s own allowance runs out, and never cleared by a
+              renewal. This is the total, not an addition — typing 50,000 means they have
+              50,000 granted.
+            </p>
+          </div>
+        </div>
 
         {/* Stripe does not know about an offline custom tier, so a subscription
             left running there keeps charging for the plan they are no longer on.

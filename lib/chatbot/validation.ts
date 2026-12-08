@@ -17,6 +17,7 @@ export interface ValidationIssue {
     | "cycle"
     | "invalid_api"
     | "empty_message"
+    | "message_asks_a_question"
     | "empty_template"
     | "question_no_variable"
     | "set_variable_incomplete"
@@ -117,6 +118,28 @@ function messageIsEmpty(node: FlowNode): boolean {
   return !d.text?.trim() && !d.mediaUrl?.trim();
 }
 
+/**
+ * Does this text read like it is asking the customer for something?
+ *
+ * The trap it exists for: a question typed into a Message step. A Message sends and moves
+ * straight on — it never waits for a reply and has nowhere to put one — so "Whats your
+ * NEET Score?" was asked of every customer and the answer thrown away every time, while
+ * the flow validated, published and ran without a word about it.
+ *
+ * Deliberately narrow, and only ever a warning: "Thanks — any questions?" belongs in a
+ * Message step, so a question mark alone cannot prove anything is wrong.
+ */
+export function looksLikeAQuestion(text?: string): boolean {
+  const t = (text ?? "").trim();
+  if (!t) return false;
+  if (/\?\s*$/.test(t)) return true;
+  return /^(what|which|who|whose|where|when|why|how|do you|did you|are you|can you|could you|please (?:send|share|tell|give|enter|type)|kya|kaun|kahan|kab|kitna|kitne|kitni|aapka|aapki|apna|apni|batao|bataiye|bhejiye)\b/i.test(t);
+}
+
+/** Said the same way by both validators and by the step's own panel. */
+export const MESSAGE_ASKS_HINT =
+  "reads like a question, but a Message step does not wait for a reply or keep one. Use a Question step if you want to save the answer.";
+
 export function validateFlow(doc: FlowDocument): ValidationResult {
   const issues: ValidationIssue[] = [];
   const variableOwners = new Map<string, string>();
@@ -157,6 +180,14 @@ export function validateFlow(doc: FlowDocument): ValidationResult {
     // Per-kind content checks.
     if (node.type === "message" && messageIsEmpty(node)) {
       issues.push({ code: "empty_message", severity: "error", message: `Message "${labelOf(node)}" has no text or media.`, nodeId: node.id });
+    }
+    if (node.type === "message" && looksLikeAQuestion((node.data as { text?: string }).text)) {
+      issues.push({
+        code: "message_asks_a_question",
+        severity: "warning",
+        message: `"${labelOf(node)}" ${MESSAGE_ASKS_HINT}`,
+        nodeId: node.id,
+      });
     }
     if (node.type === "question") {
       const d = node.data as { variable?: string };

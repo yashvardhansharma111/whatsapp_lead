@@ -6,6 +6,7 @@ import { Button, Field, inputClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { NODE_META } from "@/lib/chatbot/types";
+import { looksLikeAQuestion } from "@/lib/chatbot/validation";
 import type {
   AnyNodeData,
   ApiNodeData,
@@ -459,6 +460,24 @@ function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; s
           onInsert={(token) => set({ text: `${data.text ?? ""}${token}` })}
         />
       </Field>
+
+      {/* Said where the mistake is being made, not only in the issues list after the
+          fact. A client typed "Whats your NEET Score?" here, and a Message step sends
+          and moves straight on — so the score was asked of every customer and thrown
+          away every time, and nothing told them. */}
+      {looksLikeAQuestion(data.text) && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5">
+          <p className="text-xs font-medium text-amber-900">
+            This looks like a question
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-amber-800">
+            A Message step sends the text and carries straight on — it never waits for a
+            reply and has nowhere to keep one. To save what the customer sends back, use a{" "}
+            <strong>Question</strong> step and give the answer a name.
+          </p>
+        </div>
+      )}
+
       <Field label="Media URL (optional)" htmlFor="np-media">
         <input id="np-media" className={inputClass} value={data.mediaUrl ?? ""} onChange={(e) => set({ mediaUrl: e.target.value })} placeholder="https://…" />
       </Field>

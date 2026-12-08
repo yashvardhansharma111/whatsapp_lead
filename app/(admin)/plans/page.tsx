@@ -95,6 +95,8 @@ const TIER_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 const FALLBACK_BASE = {
   maxStorageMb: 1024,
   aiCredits: 0,
+  aiTokenLimit: 0,
+  aiTokensPerChat: 0,
   sortOrder: 0,
   stripePriceId: null,
   visibility: "PUBLIC" as const,

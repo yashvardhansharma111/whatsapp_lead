@@ -32,6 +32,8 @@ export interface AdminPlan {
   maxFlows: number;
   maxStorageMb: number;
   aiCredits: number;
+  aiTokenLimit: number;
+  aiTokensPerChat: number;
   maxBusinesses: number;
   maxKnowledgeDocs: number;
   maxTemplates: number;
@@ -83,7 +85,8 @@ interface TenantOption {
 type NumericKey =
   | "priceMonthly" | "priceAnnual" | "maxBusinesses" | "maxContacts" | "maxMsgPerMonth"
   | "maxMsgPerDay" | "maxMsgPerHour" | "maxAgents" | "maxCampaigns" | "maxFlows"
-  | "maxStorageMb" | "aiCredits" | "maxKnowledgeDocs" | "maxTemplates" | "maxQuickReplies"
+  | "maxStorageMb" | "aiCredits" | "aiTokenLimit" | "aiTokensPerChat"
+  | "maxKnowledgeDocs" | "maxTemplates" | "maxQuickReplies"
   | "maxCampaignRecipients" | "maxUploadMb" | "retentionDays" | "sortOrder";
 
 /**
@@ -107,7 +110,12 @@ const NUMBER_FIELDS: { key: NumericKey; label: string; hint?: string; group: "pr
   { key: "maxFlows", label: "Chatbot flows", hint: "0 = unlimited.", group: "cap" },
   { key: "maxKnowledgeDocs", label: "Knowledge base docs", hint: "0 = unlimited.", group: "cap" },
   { key: "maxStorageMb", label: "Knowledge storage (MB)", hint: "0 = unlimited.", group: "cap" },
-  { key: "aiCredits", label: "AI credits / period", hint: "0 = unlimited.", group: "cap" },
+  { key: "aiCredits", label: "AI credits / period", hint: "Model calls. 0 = unlimited.", group: "cap" },
+  // Tokens, not calls. A request is not a unit of anything: one auto-reply with the
+  // knowledge base attached costs ten times what an answer check does, so a plan priced
+  // in calls charges the same for both.
+  { key: "aiTokenLimit", label: "AI tokens / period", hint: "What the model actually costs. 0 = unlimited.", group: "cap" },
+  { key: "aiTokensPerChat", label: "AI tokens / chat", hint: "Stops one customer spending the month. 0 = no cap.", group: "cap" },
   { key: "maxTemplates", label: "Message templates", hint: "0 = unlimited.", group: "cap" },
   { key: "maxQuickReplies", label: "Quick replies", hint: "0 = unlimited.", group: "cap" },
   { key: "maxUploadMb", label: "Upload size (MB)", hint: "Per file. 0 = unlimited.", group: "cap" },
