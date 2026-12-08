@@ -214,6 +214,7 @@ export default function AISettingsPage() {
         aiMemoryMinutes: number | null;
         aiTrigger: string | null; aiTriggerKeywords: string[] | null;
         aiOffHoursOnly: boolean | null;
+        aiModelError: string | null; aiModelErrorAt: string | null;
         aiSystemPrompt: string | null; offHoursMessage: string | null;
         aiInstructions: unknown; businessName: string | null;
         provider: "openrouter" | "groq"; defaultModel: string;
@@ -568,6 +569,28 @@ export default function AISettingsPage() {
               })}
             </div>
           </div>
+
+          {/* A provider withdrew a model this app had offered in the list below, and from
+              that moment every reply failed and every customer got silence. The only
+              trace was a line in a server log the account owner cannot see. */}
+          {aiData?.aiModelError && (
+            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-rose-900">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                AI replies are failing
+              </p>
+              <p className="mt-1 text-xs leading-snug text-rose-800">
+                {aiData.aiModelError} Replies are going out on the workspace default model
+                for now, so customers are still being answered — but pick a model below
+                that is still available and save, and this will clear itself.
+                {aiData.aiModelErrorAt && (
+                  <span className="mt-0.5 block text-[11px] text-rose-700">
+                    Last failed {new Date(aiData.aiModelErrorAt).toLocaleString("en-IN")}
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
 
           <Field label="Model" htmlFor="ai-model">
             <select
