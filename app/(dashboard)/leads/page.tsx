@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, Download, LayoutGrid, List, Plus, Search, Upload, X } from "lucide-react";
 type LeadScoreLabel = "COLD" | "WARM" | "HOT" | "QUALIFIED";
 import { LeadExportModal } from "@/components/leads/LeadExportModal";
+import { AiSpendBar } from "@/components/leads/AiSpendBar";
 import { useLeads } from "@/hooks/useLeads";
 import { useLeadStages } from "@/hooks/useLeadStages";
 import {
@@ -163,6 +164,8 @@ export default function LeadsPage() {
           </div>
         }
       />
+
+      <AiSpendBar />
 
       {/* Filter bar */}
       <div className="mb-5 flex flex-wrap items-center gap-3">

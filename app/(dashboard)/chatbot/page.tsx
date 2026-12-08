@@ -34,6 +34,7 @@ import {
   useDuplicateFlow,
 } from "@/hooks/useFlows";
 import { FlowBuilder } from "@/components/chatbot/FlowBuilder";
+import { FlowConflicts } from "@/components/chatbot/FlowConflicts";
 import { ExportButton } from "@/components/ExportButton";
 import { useToast } from "@/components/ui/toast";
 
@@ -140,6 +141,8 @@ export default function ChatbotPage() {
           </div>
         }
       />
+
+      <FlowConflicts />
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

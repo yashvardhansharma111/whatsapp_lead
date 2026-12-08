@@ -283,6 +283,26 @@ function StartFields({
         </span>
       </label>
 
+      {/* The flow's root is the one place a whole-enquiry setting belongs: an author
+          wants to turn the check on once, not tick it on a dozen questions and miss the
+          thirteenth. Any single question can still override it. */}
+      <label className="flex cursor-pointer items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={Boolean(data.aiCheckAll)}
+          onChange={(e) => set({ aiCheckAll: e.target.checked })}
+        />
+        <span className="text-xs leading-snug text-slate-600">
+          Let AI check every answer in this flow
+          <span className="mt-0.5 block text-[11px] text-slate-400">
+            The assistant reads each answer and, if it does not answer the question, asks
+            the customer again in their own words. Costs a small model call per reply —
+            see the AI spend figure on the Leads screen.
+          </span>
+        </span>
+      </label>
+
       <div className="space-y-2">
         <span className={labelCls}>Wait for an answer for</span>
         <select
@@ -488,6 +508,45 @@ function QuestionFields({ data, set, variables = [] }: { data: QuestionNodeData;
           asked again, so the export does not fill up with non-answers.
         </p>
       </div>
+
+      {/* The shape check cannot tell a state from a shrug. "Maharashtra" and "kuch bhi"
+          are both text, and only one of them is an answer — which is how a field fills up
+          with nonsense that nobody sees until the export. */}
+      <div>
+        <span className={labelCls}>Let AI check the answer makes sense</span>
+        <select
+          className={inputClass}
+          value={data.aiCheck ?? "inherit"}
+          onChange={(e) => set({ aiCheck: e.target.value as QuestionNodeData["aiCheck"] })}
+        >
+          <option value="inherit">Follow the flow setting</option>
+          <option value="on">Always, for this question</option>
+          <option value="off">Never, for this question</option>
+        </select>
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          {data.aiCheck === "on"
+            ? "The assistant reads the answer and asks again, in the customer's own words, if it does not answer the question."
+            : data.aiCheck === "off"
+              ? "This question takes whatever is sent, even if the flow checks the rest."
+              : "Set on the Start step, under \u201cLet AI check every answer\u201d."}
+        </p>
+      </div>
+
+      {(data.aiCheck ?? "inherit") !== "off" && (
+        <Field label="What a good answer looks like" htmlFor="np-expect">
+          <input
+            id="np-expect"
+            className={inputClass}
+            value={data.aiExpect ?? ""}
+            onChange={(e) => set({ aiExpect: e.target.value })}
+            placeholder="an Indian state"
+          />
+          <p className="mt-1 text-[11px] leading-snug text-slate-400">
+            Optional, and only used when the AI check runs. Without it the question&rsquo;s
+            own wording is the only thing the assistant has to go on.
+          </p>
+        </Field>
+      )}
     </>
   );
 }
