@@ -49,14 +49,20 @@ import { cn } from "@/lib/utils";
 
 // OpenRouter model ids (provider/model). "" = defer to the workspace default
 // (OPENROUTER_MODEL). Browse more at https://openrouter.ai/models and paste the id.
+// Checked against the provider's own live model list, not written from memory.
+//
+// This list offered anthropic/claude-3.5-sonnet long after it was withdrawn. A workspace
+// had it selected, every reply came back 404, and every customer who wrote in got
+// silence — so a dead id here is not a cosmetic problem. The engine now falls back to the
+// workspace default when a chosen model is refused, but the list still has to be real.
 const MODELS = [
   { value: "", label: "Workspace default" },
+  { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5 — fast & very cheap" },
+  { value: "anthropic/claude-sonnet-5", label: "Claude Sonnet 5 — best reasoning" },
   { value: "openai/gpt-4o-mini", label: "GPT-4o mini — fast & cheap" },
   { value: "openai/gpt-4o", label: "GPT-4o — high quality" },
-  { value: "anthropic/claude-3.5-sonnet", label: "Claude 3.5 Sonnet — best reasoning" },
-  { value: "google/gemini-2.0-flash-001", label: "Gemini 2.0 Flash — fast, long context" },
+  { value: "google/gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite — fast, long context" },
   { value: "meta-llama/llama-3.3-70b-instruct", label: "Llama 3.3 70B — balanced" },
-  { value: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B (free) — rate-limited" },
 ];
 
 const PERSONALITIES = ["Professional", "Friendly", "Concise", "Consultative"];
