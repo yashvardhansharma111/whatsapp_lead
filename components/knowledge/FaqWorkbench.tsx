@@ -64,14 +64,13 @@ interface Collection {
   faqs: DocFaq[];
   style: FaqStyle;
   seedKey: string;
-  truncated: boolean;
   error: string | null;
   /** Set only: ids whose document has since been deleted. */
   missingDocs: number;
 }
 
 function documentCollection(doc: KnowledgeDoc): Collection {
-  const { faqs, error, truncated, style } = readFaqState(doc.metadata);
+  const { faqs, error, style } = readFaqState(doc.metadata);
   return {
     key: `doc:${doc.id}`,
     kind: "document",
@@ -81,7 +80,6 @@ function documentCollection(doc: KnowledgeDoc): Collection {
     faqs,
     style,
     seedKey: String(doc.updatedAt),
-    truncated: Boolean(truncated),
     error: error ?? null,
     missingDocs: 0,
   };
@@ -97,7 +95,6 @@ function setCollection(set: FaqSet): Collection {
     faqs: set.faqs,
     style: set.style,
     seedKey: set.updatedAt,
-    truncated: set.truncated,
     error: set.error,
     missingDocs: set.missingDocs,
   };
@@ -520,7 +517,6 @@ function CollectionEditor({
           faqs={collection.faqs}
           seedKey={collection.seedKey}
           sources={collection.sources}
-          truncated={collection.truncated}
           storedError={collection.error}
           style={collection.style}
           disabled={collection.kind === "set" && collection.sources.length === 0}

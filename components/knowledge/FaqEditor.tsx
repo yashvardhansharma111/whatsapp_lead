@@ -61,7 +61,6 @@ export interface FaqEditorProps {
   seedKey: string;
   /** Names of the documents in play. More than one turns on source labels. */
   sources?: string[];
-  truncated?: boolean;
   /** A failure recorded on the server. Cleared locally as soon as a run succeeds. */
   storedError?: string | null;
   disabled?: boolean;
@@ -155,7 +154,6 @@ export function FaqEditor({
   faqs,
   seedKey,
   sources = [],
-  truncated,
   storedError,
   disabled,
   emptyHint,
@@ -374,13 +372,11 @@ export function FaqEditor({
 
   return (
     <div className="space-y-4">
-      {truncated && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-inset ring-amber-600/20">
-          {sources.length > 1
-            ? "These documents are long — the questions come from the opening sections of each. The AI still searches all of them when answering a customer."
-            : "This document is long — these questions come from its opening sections. The AI still searches the whole document when answering."}
-        </p>
-      )}
+      {/* The banner that used to sit here said the questions came from the opening
+          sections of a long document. That was true, and it was the bug: a 148,000
+          character brochure was read as its first 4,000 characters, which is its cover
+          page. Sections are now taken from end to end, so there is nothing to warn
+          about and saying it anyway would be a lie. */}
 
       {rows.length === 0 && !running && (
         <p className="py-2 text-sm text-slate-500">
