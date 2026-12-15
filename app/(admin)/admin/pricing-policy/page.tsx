@@ -263,7 +263,7 @@ export default function PricingPolicyPage() {
                 This affects what every customer is billed.
               </p>
             </div>
-            <div className="max-h-72 overflow-y-auto">
+            <div className="scrollbar-slim max-h-72 overflow-auto">
               <table className="w-full text-sm tabular-nums">
                 <tbody className="divide-y divide-slate-100">
                   {allLines.map((l, i) => (

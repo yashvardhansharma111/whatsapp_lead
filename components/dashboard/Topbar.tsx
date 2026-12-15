@@ -9,6 +9,7 @@ import {
 import { cn, timeAgo } from "@/lib/utils";
 import { Avatar } from "@/components/ui";
 import { NumberPicker } from "@/components/NumberPicker";
+import { MobileNavButton } from "@/components/dashboard/MobileNav";
 import { useNumberFilter } from "@/hooks/useWhatsAppNumbers";
 import { useMyPresence, type PresenceState } from "@/hooks/usePresence";
 import { useMarkNotificationsRead, useNotificationList, useUnreadCount, type AppNotification } from "@/hooks/useNotifications";
@@ -241,8 +242,9 @@ export function Topbar({
   // account has none and is refused by those APIs, so it gets a plain header.
   if (reseller) {
     return (
-      <header className="relative z-30 flex h-16 shrink-0 items-center justify-end gap-3 border-b border-slate-200/70 bg-white px-4 pl-16 lg:px-6 lg:pl-6">
-        <span className="truncate text-sm font-medium text-slate-600">{tenantName}</span>
+      <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 lg:px-6">
+        <MobileNavButton />
+        <span className="ml-auto truncate text-sm font-medium text-slate-600">{tenantName}</span>
       </header>
     );
   }
@@ -294,7 +296,8 @@ function ClientTopbar({ tenantName, plan }: { tenantName?: string | null; plan?:
   }, [search]);
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 pl-16 lg:px-6 lg:pl-6">
+    <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white px-3 sm:gap-3 sm:px-4 lg:px-6">
+      <MobileNavButton />
       {/* One number for the whole app. It sits here rather than on each screen because
           the answer is the same everywhere: inbox, templates and reports were each
           asking separately and could disagree. Self-hides when there is one number. */}

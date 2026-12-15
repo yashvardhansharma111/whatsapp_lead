@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Topbar } from "@/components/dashboard/Topbar";
+import { MobileNavProvider } from "@/components/dashboard/MobileNav";
 import { ViewAsBanner } from "@/components/dashboard/ViewAsBanner";
 import { OnboardingWrapper } from "@/components/onboarding/OnboardingWrapper";
 import { brandMetadata, brandStyle, getBrandForTenant } from "@/lib/branding";
@@ -91,6 +92,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         * Fixed, the shell is always exactly the viewport and contributes no height at
         * all, so there is nothing for the document to scroll. Anchored at the top with
         * h-dvh rather than inset-0 so a phone's shrinking toolbar still works. */}
+      {/* The drawer and the button that opens it sit in different components. */}
+      <MobileNavProvider>
       <div
         className="fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-[#f6f7f9]"
         style={brandStyle(brand)}
@@ -139,6 +142,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       {/* WhatsApp onboarding is for client accounts; resellers never connect a number. */}
       {!isReseller && !viewing && <OnboardingWrapper tenantId={session.user.tenantId} tenantName={session.user.tenantName} />}
     </div>
+    </MobileNavProvider>
     </CallProvider>
     </NotificationProvider>
     </RealtimeProvider>

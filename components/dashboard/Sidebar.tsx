@@ -1,18 +1,18 @@
 "use client";
 
-import { useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  Ban, BarChart2, IndianRupee, Wallet, BookOpen, Bot, Building2, CreditCard, FileText, Filter, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, Menu, MessageSquare, Palette, Phone, Settings, Smartphone, Sparkles, Target, Ticket, UserCheck, UserCog, Users, X, Package, ScrollText, UserCircle,} from "lucide-react";
+  Ban, BarChart2, IndianRupee, Wallet, BookOpen, Bot, Building2, CreditCard, FileText, Filter, LayoutDashboard, LayoutTemplate, LogOut, Megaphone, MessageSquare, Palette, Phone, Settings, Smartphone, Sparkles, Target, Ticket, UserCheck, UserCog, Users, X, Package, ScrollText, UserCircle,} from "lucide-react";
 import type { PlanFeatures } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui";
 import { BusinessSwitcher } from "@/components/dashboard/BusinessSwitcher";
 import { WorkspaceSwitcher } from "@/components/dashboard/WorkspaceSwitcher";
 import { useHandoverWaiting } from "@/hooks/useHandovers";
+import { useMobileNav } from "@/components/dashboard/MobileNav";
 
 /** Grouped so eleven links don't read as one undifferentiated wall. */
 const NAV = [
@@ -141,7 +141,8 @@ function prettyRole(role?: string | null) {
 
 export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBrand }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // Shared with the top bar, which owns the button that opens this.
+  const { open: mobileOpen, setOpen: setMobileOpen } = useMobileNav();
   // Only asked for when the person can see the queue at all.
   const { data: waiting = 0 } = useHandoverWaiting();
   const isReseller = user.accountType === "RESELLER";
@@ -262,20 +263,14 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
 
   return (
     <>
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="fixed left-3 top-3.5 z-30 rounded-lg bg-white p-2 text-slate-600 shadow-sm ring-1 ring-slate-900/5 lg:hidden"
-        aria-label="Open menu"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-
+      {/* The button that opens this lives in the top bar — see MobileNav.tsx for why
+          it cannot float over the page. */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/70 bg-white lg:flex">
         {nav}
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
             className="absolute inset-0 bg-slate-900/40"
             onClick={() => setMobileOpen(false)}
