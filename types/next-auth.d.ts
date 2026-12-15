@@ -40,6 +40,8 @@ declare module "next-auth" {
         /** The Super Admin themselves, kept whoever they are signed in as. */
         adminId: string;
         adminName: string | null;
+        /** Needed to mint a backend token as the admin while the session shows someone else. */
+        adminEmail: string | null;
         /** Set when they are signed in as a person rather than just into the account. */
         user: { id: string; name: string | null; email: string; role: string; permissions: string[] } | null;
       } | null;

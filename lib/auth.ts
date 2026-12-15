@@ -294,6 +294,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             homeTenantName: token.tenantName,
             adminId:        token.id,
             adminName:      token.name ?? null,
+            // The session below is rewritten to the person being viewed, email and
+            // all, so this is the only place the admin's own address survives — and
+            // a backend token has to be minted as them, not as the person they are
+            // looking at.
+            adminEmail:     token.email ?? null,
             user:           target.user,
           };
           session.user.tenantId       = target.tenantId;

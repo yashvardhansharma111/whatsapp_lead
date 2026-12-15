@@ -11,10 +11,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { VIEW_AS_COOKIE, VIEW_AS_TTL_MS, encodeViewAs } from "@/lib/viewAs";
+import { getNestToken } from "@/lib/server/nestToken";
+import type { Session } from "next-auth";
 
-// The backend token lives on the session, not on `session.user` — reading it from the
-// wrong one sent the backend an empty Bearer header, and "View as" answered Unauthorized
-// for a Super Admin who was perfectly well signed in.
+// The backend token is minted per call rather than taken off the session.
+//
+// `session.nestToken` is issued once, at sign-in, and never renewed. The backend signs it
+// for seven days and a browser session lasts thirty, so for the last three weeks of every
+// login this route sent an expired token and "View as" answered Unauthorized to a Super
+// Admin who was perfectly well signed in. Every other route already mints a fresh one.
+//
+// Whose token matters: while viewing, the session is rewritten to the person being looked
+// at — id, email and all — so stopping has to mint as the admin, who survives only on
+// `viewAs`.
+function adminIdentity(session: Session): { id: string; email: string } {
+  const viewing = session.user.viewAs;
+  return viewing
+    ? { id: viewing.adminId, email: viewing.adminEmail ?? "" }
+    : { id: session.user.id, email: session.user.email ?? "" };
+}
+
+async function adminToken(session: Session): Promise<string> {
+  const who = adminIdentity(session);
+  return (await getNestToken(who.id, who.email, null)) ?? "";
+}
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? process.env.NEXT_PUBLIC_BACKEND_URL ?? "";
 
@@ -67,7 +87,7 @@ export async function POST(req: NextRequest) {
     | null;
   if (!body?.tenantId) return fail("Choose an account.", 400);
 
-  const { ok, status, json } = await callBackend("POST", session.nestToken ?? "", {
+  const { ok, status, json } = await callBackend("POST", await adminToken(session), {
     tenantId: body.tenantId,
     ...(body.userId ? { userId: body.userId } : {}),
   });
@@ -93,7 +113,7 @@ export async function POST(req: NextRequest) {
       features:       data.features ?? null,
       user:           data.user ?? null,
     },
-    session.user.id,
+    adminIdentity(session).id,
   );
 
   const res = NextResponse.json({ success: true, data: { redirect: data.redirect } });
@@ -115,7 +135,7 @@ export async function DELETE() {
   // reason to strand someone inside another account.
   let redirect = "/tenants";
   if (BACKEND) {
-    const { ok, json } = await callBackend("DELETE", session.nestToken ?? "");
+    const { ok, json } = await callBackend("DELETE", await adminToken(session));
     if (ok) redirect = ((json?.data ?? json) as { redirect?: string })?.redirect ?? redirect;
   }
 

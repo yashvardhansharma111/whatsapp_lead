@@ -15,9 +15,19 @@ import { RealtimeProvider } from "@/hooks/useRealtime";
 import { NotificationProvider } from "@/components/notifications/NotificationProvider";
 import { CallProvider } from "@/components/calls/CallProvider";
 import { canUseAdminPanel } from "@/lib/adminAccess";
+import { getNestToken } from "@/lib/server/nestToken";
 
-async function getPlanName(nestToken: string | undefined): Promise<string | null> {
+/**
+ * The plan shown in the sidebar.
+ *
+ * Minted per render rather than taken off the session: `session.nestToken` is issued once
+ * at sign-in and the backend signs it for seven days, while a browser session lasts
+ * thirty — so for the last three weeks of every login this call came back Unauthorized
+ * and the plan name simply vanished from the menu with nothing to say why.
+ */
+async function getPlanName(userId: string, email: string): Promise<string | null> {
   const base = process.env.BACKEND_INTERNAL_URL ?? process.env.NEXT_PUBLIC_BACKEND_URL;
+  const nestToken = await getNestToken(userId, email, null);
   if (!base || !nestToken) return null;
   try {
     const res = await fetch(`${base}/account/plan-name`, {
@@ -60,11 +70,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (!viewing && canUseAdminPanel(session.user)) redirect("/dashboard");
 
   const isReseller = session.user.accountType === "RESELLER";
-  const nestToken = session.nestToken;
   // A white-label reseller and its clients see the reseller's brand; its colour
   // re-points the app's emerald palette for everything below (lib/branding.ts).
   const [plan, brand] = await Promise.all([
-    isReseller ? Promise.resolve(null) : getPlanName(nestToken),
+    isReseller
+      ? Promise.resolve(null)
+      : getPlanName(session.user.id, session.user.email ?? ""),
     getBrandForTenant(session.user.tenantId),
   ]);
 
