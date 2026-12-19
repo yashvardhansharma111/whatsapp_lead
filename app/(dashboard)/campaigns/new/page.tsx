@@ -943,7 +943,7 @@ function NewCampaign() {
                     ? "CAROUSEL"
                     : t.category === "AUTHENTICATION"
                       ? "AUTH"
-                      : t.headerType && t.headerType !== "NONE"
+                      : t.headerType
                         ? t.headerType
                         : t.category;
                   return (
