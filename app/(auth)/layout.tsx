@@ -69,12 +69,24 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           href="/"
           className="relative z-10 inline-flex w-fit items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
-          <BrandMark
-            name={brand.name}
-            logoUrl={brand.logoUrl}
-            className="h-10 w-10 rounded-xl bg-white/15 ring-1 ring-inset ring-white/25 backdrop-blur-sm"
-          />
-          <span className="text-xl font-bold tracking-tight">{brand.name}</span>
+          {/* A logo on a dark ground is a gamble: a wordmark drawn in black vanishes into
+              the green, and we have no say in what a reseller uploads. So it sits on its
+              own light tile, sized to the logo rather than cropping it into a square. */}
+          <span
+            className={
+              brand.logoUrl
+                ? "inline-flex items-center rounded-xl bg-white/95 px-3.5 py-2.5 shadow-sm ring-1 ring-inset ring-white/40"
+                : "contents"
+            }
+          >
+            <BrandMark
+              name={brand.name}
+              logoUrl={brand.logoUrl}
+              className="h-10 w-10 rounded-xl bg-white/15 ring-1 ring-inset ring-white/25 backdrop-blur-sm"
+              logoClassName="h-11 w-auto max-w-[210px]"
+            />
+          </span>
+          {!brand.logoUrl && <span className="text-xl font-bold tracking-tight">{brand.name}</span>}
         </Link>
 
         {/* Headline + features */}
@@ -141,8 +153,16 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         {/* Mobile logo */}
         <div className="flex items-center justify-center px-6 pt-10 lg:hidden">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <BrandMark name={brand.name} logoUrl={brand.logoUrl} color={brand.primaryColor} className="h-9 w-9 rounded-xl" />
-            <span className="text-lg font-bold tracking-tight text-slate-900">{brand.name}</span>
+            <BrandMark
+              name={brand.name}
+              logoUrl={brand.logoUrl}
+              color={brand.primaryColor}
+              className="h-9 w-9 rounded-xl"
+              logoClassName="h-10 w-auto max-w-[200px]"
+            />
+            {!brand.logoUrl && (
+              <span className="text-lg font-bold tracking-tight text-slate-900">{brand.name}</span>
+            )}
           </Link>
         </div>
 

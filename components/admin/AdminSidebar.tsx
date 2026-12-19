@@ -104,9 +104,12 @@ export function AdminSidebar({
           logoUrl={brand.logoUrl}
           color={brand.primaryColor}
           className="h-8 w-8 shrink-0 rounded-lg"
+          logoClassName="h-9 w-auto max-w-[140px] shrink-0"
         />
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-slate-900">{brand.name}</p>
+          {!brand.logoUrl && (
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900">{brand.name}</p>
+          )}
           <p className="truncate text-[11px] text-slate-500">Admin panel</p>
         </div>
         <button

@@ -181,11 +181,8 @@ function Wordmark({ brand, onClick }: { brand: SiteBrand; onClick?: () => void }
         name={brand.name}
         logoUrl={brand.logoUrl}
         color={brand.primaryColor}
-        className={
-          hasLogo
-            ? "h-11 w-auto max-w-[190px] shrink-0 transition-transform duration-300 hover:scale-105"
-            : "h-9 w-9 shrink-0 rounded-lg shadow-sm transition-transform duration-300 hover:scale-105"
-        }
+        className="h-9 w-9 shrink-0 rounded-lg shadow-sm transition-transform duration-300 hover:scale-105"
+        logoClassName="h-11 w-auto max-w-[190px] shrink-0 transition-transform duration-300 hover:scale-105"
       />
       {!hasLogo && (
         <span className="truncate text-lg font-bold tracking-tight text-slate-900">{brand.name}</span>

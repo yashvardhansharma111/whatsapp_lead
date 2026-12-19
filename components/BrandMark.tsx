@@ -8,6 +8,10 @@
 //
 // Initials instead. They are always right, they are never anybody else's, and they say
 // plainly that a logo is waiting to be uploaded.
+//
+// A logo and a name set beside it say the same thing twice, and most logos already carry
+// the name inside them — so where a logo exists it stands alone, at a size you can read,
+// and the initials square is what the name is allowed to sit next to.
 
 /**
  * One or two letters for a name: the first letter of the first two words, or the first
@@ -27,21 +31,37 @@ export function BrandMark({
   name,
   logoUrl,
   className,
+  logoClassName,
   color,
   textClassName,
 }: {
   name: string;
   logoUrl?: string | null;
-  /** Size, radius and any ring. The caller owns the shape. */
+  /** Size, radius and any ring for the initials square. The caller owns the shape. */
   className: string;
+  /**
+   * How the logo itself is sized, when there is one.
+   *
+   * A logo is rarely square — it is usually a wordmark, wider than it is tall — so it is
+   * not given the initials square's shape. Squeezing one into a 40px box with a ring
+   * round it leaves the name inside it too small to read, which is the opposite of what
+   * a logo is for. Set a height and let the width follow.
+   */
+  logoClassName?: string;
   /** The square's colour behind the initials. Ignored once a logo is set. */
   color?: string;
   /** Overrides the colour of the initials, for a mark sitting on a dark panel. */
   textClassName?: string;
 }) {
   if (logoUrl) {
-    // eslint-disable-next-line @next/next/no-img-element -- an arbitrary URL the brand set
-    return <img src={logoUrl} alt="" className={`${className} object-contain`} />;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- an arbitrary URL the brand set
+      <img
+        src={logoUrl}
+        alt={name}
+        className={`${logoClassName ?? className} object-contain`}
+      />
+    );
   }
   return (
     <span

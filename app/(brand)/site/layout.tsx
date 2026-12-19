@@ -42,8 +42,11 @@ export default async function BrandSiteLayout({ children }: { children: ReactNod
               logoUrl={brand.logoUrl}
               color={brand.primaryColor}
               className="h-8 w-8 shrink-0 rounded-lg shadow-sm"
+              logoClassName="h-9 w-auto max-w-[170px] shrink-0"
             />
-            <span className="truncate text-base font-bold tracking-tight">{brand.name}</span>
+            {!brand.logoUrl && (
+              <span className="truncate text-base font-bold tracking-tight">{brand.name}</span>
+            )}
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex" aria-label="Main">
             <Link href="/#features" className="hover:text-slate-900">Features</Link>

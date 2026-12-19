@@ -161,8 +161,11 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
           logoUrl={brand.logoUrl}
           color={brand.primaryColor ?? undefined}
           className="h-8 w-8 shrink-0 rounded-lg shadow-sm"
+          logoClassName="h-9 w-auto max-w-[150px] shrink-0"
         />
-        <span className="truncate text-[15px] font-semibold tracking-tight text-slate-900">{brand.name}</span>
+        {!brand.logoUrl && (
+          <span className="truncate text-[15px] font-semibold tracking-tight text-slate-900">{brand.name}</span>
+        )}
         <button
           onClick={() => setMobileOpen(false)}
           className="ml-auto rounded-lg p-1 text-slate-400 hover:bg-slate-100 lg:hidden"

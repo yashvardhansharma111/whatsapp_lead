@@ -155,8 +155,11 @@ export default function Footer({ section, brand }: { section: PublicSection<"foo
                   logoUrl={brand.logoUrl}
                   color={brand.primaryColor}
                   className="h-8 w-8 shrink-0 rounded-lg shadow-lg transition-transform duration-300 group-hover:scale-105"
+                  logoClassName="h-10 w-auto max-w-[180px] shrink-0 transition-transform duration-300 group-hover:scale-105"
                 />
-                <span className="truncate text-lg font-bold tracking-tight text-white">{brand.name}</span>
+                {!brand.logoUrl && (
+                  <span className="truncate text-lg font-bold tracking-tight text-white">{brand.name}</span>
+                )}
               </Link>
 
               {content.description && (
