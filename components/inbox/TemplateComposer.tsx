@@ -46,6 +46,9 @@ interface TemplateOption {
   headerType?: string | null;
   headerContent?: string | null;
   buttons?: unknown;
+  templateType?: string | null;
+  /** A carousel's cards, each able to carry its own picture or video. */
+  cards?: { headerFormat?: string | null; headerUrl?: string | null }[] | null;
 }
 
 /** The shape the variable helpers expect, with the nullable columns filled in. */
@@ -100,6 +103,15 @@ export function TemplateComposer({
   const [urls, setUrls] = useState<string[]>([]);
   const [headerVars, setHeaderVars] = useState<string[]>([]);
   const [media, setMedia] = useState<HeaderMediaValue>({ mediaId: "", mediaUrl: "" });
+  /**
+   * One picture or video per carousel card, keyed by the card's position.
+   *
+   * A carousel exists so the cards can differ from one send to the next, and the payload
+   * builder has always taken this — it was this screen that never asked, so every send
+   * went out with whatever had been saved on the template when it was approved. A card
+   * left alone still falls back to that.
+   */
+  const [cardMedia, setCardMedia] = useState<Record<number, HeaderMediaValue>>({});
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +144,9 @@ export function TemplateComposer({
     ? (header as MediaHeaderType)
     : null;
   const headerSlots = header === "TEXT" ? detectBodyVarSlots(selected?.headerContent ?? "") : 0;
+
+  // A carousel's cards, so each can be given its own picture at send time.
+  const cards = (selected?.templateType === "CAROUSEL" ? selected?.cards : null) ?? [];
   const buttons = selected ? templateButtons(asShape(selected)) : [];
 
   const missing =
@@ -147,6 +162,7 @@ export function TemplateComposer({
     setUrls([]);
     setHeaderVars([]);
     setMedia({ mediaId: "", mediaUrl: "" });
+    setCardMedia({});
     setLocalPreview(null);
     setError(null);
   }
@@ -157,6 +173,7 @@ export function TemplateComposer({
     setUrls([]);
     setHeaderVars([]);
     setMedia({ mediaId: "", mediaUrl: "" });
+    setCardMedia({});
     setLocalPreview(null);
     setError(null);
   }
@@ -177,6 +194,19 @@ export function TemplateComposer({
           headerMediaId: media.mediaId || undefined,
           headerMediaUrl: media.mediaUrl.trim() || undefined,
           headerMediaStoredUrl: media.storedUrl || undefined,
+          // In card order, with a gap for any card the sender left alone — the server
+          // falls back to the template's own picture for those.
+          ...(cards.length
+            ? {
+                cardMedia: cards.map((_, i) => {
+                  const picked = cardMedia[i];
+                  if (!picked) return null;
+                  const id = picked.mediaId?.trim();
+                  const link = picked.mediaUrl?.trim();
+                  return id || link ? { id: id || null, link: link || null } : null;
+                }),
+              }
+            : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -263,6 +293,39 @@ export function TemplateComposer({
                     onError={setError}
                     onLocalPreview={setLocalPreview}
                   />
+                )}
+
+                {/* One per card, for a carousel. Only cards that carry media get one,
+                    and each says what it falls back to if left alone. */}
+                {cards.length > 0 && (
+                  <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+                    <p className="text-xs font-medium text-slate-700">
+                      Card images
+                      <span className="ml-1 font-normal text-slate-500">
+                        — leave a card alone to send the one saved on the template
+                      </span>
+                    </p>
+                    {cards.map((card, i) =>
+                      card.headerFormat ? (
+                        <div key={`card-${i}`} className="space-y-1.5">
+                          <p className="text-[11px] font-medium text-slate-600">
+                            Card {i + 1}
+                            <span className="ml-1 font-normal lowercase text-slate-400">
+                              {card.headerFormat}
+                            </span>
+                          </p>
+                          <HeaderMediaInput
+                            key={`${selected.id}-card-${i}`}
+                            templateId={selected.id}
+                            headerType={card.headerFormat as MediaHeaderType}
+                            value={cardMedia[i] ?? { mediaId: "", mediaUrl: "" }}
+                            onChange={(v) => setCardMedia((prev) => ({ ...prev, [i]: v }))}
+                            onError={setError}
+                          />
+                        </div>
+                      ) : null,
+                    )}
+                  </div>
                 )}
 
                 {Array.from({ length: headerSlots }).map((_, i) => (
