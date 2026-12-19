@@ -1129,16 +1129,36 @@ export function WhatsAppConnectCard({ businessId }: { businessId?: string }) {
                 />
               </Field>
 
-              <Field label="App secret — Meta app → Settings → Basic. Without it, messages cannot be received">
-                <input
-                  className={inputClass}
-                  type="password"
-                  value={manualAppSecret}
-                  onChange={(e) => setManualAppSecret(e.target.value)}
-                  placeholder="Meta app → Settings → Basic → App Secret"
-                  autoComplete="off"
-                />
-              </Field>
+              {/* Tucked away, and no longer lying about what it is for.
+                  The label used to read "Without it, messages cannot be received",
+                  which is the opposite of true: left empty, the number is verified
+                  against the platform's own app, which is how every working number
+                  here is set up. What it invited was somebody pasting the App *ID*
+                  from the field above — sixteen digits, stored without complaint —
+                  and that silently threw away every message Meta sent. */}
+              <details className="rounded-lg border border-slate-200 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                  Using your own Meta app? (almost nobody is)
+                </summary>
+                <div className="mt-3">
+                  <Field label="App secret">
+                    <input
+                      className={inputClass}
+                      type="password"
+                      value={manualAppSecret}
+                      onChange={(e) => setManualAppSecret(e.target.value)}
+                      placeholder="32 characters, from Meta app → Settings → Basic"
+                      autoComplete="off"
+                    />
+                    <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                      Leave this empty. It is only for a number connected through your own
+                      Meta app, and it is <strong>not</strong> the App ID — the secret is 32
+                      characters with letters in it. A wrong value here stops messages being
+                      received.
+                    </p>
+                  </Field>
+                </div>
+              </details>
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end max-sm:[&>button]:h-10 max-sm:[&>button]:w-full">
                 <Button
