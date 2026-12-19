@@ -31,6 +31,7 @@ import {
   type TemplateShape,
 } from "@/lib/campaigns/templateVars";
 import { HeaderMediaInput, type HeaderMediaValue, type MediaHeaderType } from "@/components/campaigns/HeaderMediaInput";
+import { CarouselCards } from "@/components/inbox/message/CarouselCards";
 import { cn } from "@/lib/utils";
 
 const MEDIA_HEADERS = ["IMAGE", "VIDEO", "DOCUMENT"] as const;
@@ -48,7 +49,12 @@ interface TemplateOption {
   buttons?: unknown;
   templateType?: string | null;
   /** A carousel's cards, each able to carry its own picture or video. */
-  cards?: { headerFormat?: string | null; headerUrl?: string | null }[] | null;
+  cards?: {
+    headerFormat?: string | null;
+    headerUrl?: string | null;
+    body?: string | null;
+    buttons?: { type?: string | null; text?: string | null; url?: string | null }[] | null;
+  }[] | null;
 }
 
 /** The shape the variable helpers expect, with the nullable columns filled in. */
@@ -424,6 +430,28 @@ export function TemplateComposer({
                       ),
                     }}
                   />
+                  {/* The cards, showing whatever is chosen right now — the picked file
+                      if there is one, otherwise the template's own. A carousel previewed
+                      as body text alone is no preview of a carousel. */}
+                  {cards.length > 0 && (
+                    <CarouselCards
+                      className="mt-2"
+                      cards={cards.map((card, i) => {
+                        const picked = cardMedia[i];
+                        return {
+                          headerFormat: card.headerFormat ?? null,
+                          headerUrl:
+                            picked?.storedUrl ||
+                            picked?.mediaUrl?.trim() ||
+                            card.headerUrl ||
+                            null,
+                          body: (card as { body?: string | null }).body ?? null,
+                          buttons: (card as { buttons?: { type?: string | null; text?: string | null; url?: string | null }[] }).buttons ?? [],
+                        };
+                      })}
+                    />
+                  )}
+
                   {selected.footer?.trim() && (
                     <p className="mt-1.5 text-[11.5px] text-black/45">{selected.footer}</p>
                   )}

@@ -13,6 +13,7 @@ import { formatBytes } from "@/lib/attachments";
 import { displayPhone } from "@/lib/phone";
 import type { InboxMessage } from "../ConversationList";
 import { friendlyWhatsAppError } from "@/lib/whatsappErrors";
+import { CarouselCards, type CarouselCard } from "./CarouselCards";
 
 type MessageStatus = "READ" | "DELIVERED" | "SENT" | "FAILED" | "PENDING";
 // ─── Bubbles ──────────────────────────────────────────────────────────────────
@@ -441,6 +442,9 @@ function MessageBody({
         ? (meta.buttons as { type?: string; text?: string | null; url?: string | null }[])
         : [];
       const hasMedia = headerType === "IMAGE" || headerType === "VIDEO" || headerType === "DOCUMENT";
+      // A carousel keeps its cards here. Without them the thread was the body text and
+      // nothing else, so an agent could not see what the customer was shown.
+      const cards = Array.isArray(meta.cards) ? (meta.cards as CarouselCard[]) : [];
 
       return (
         <div className="space-y-1.5">
@@ -460,6 +464,8 @@ function MessageBody({
           {headerText && <p className="wrap-anywhere text-sm font-semibold">{headerText}</p>}
 
           {caption && <WaText text={caption} className="block whitespace-pre-wrap wrap-anywhere text-sm" />}
+
+          {cards.length > 0 && <CarouselCards cards={cards} className="mt-1" />}
 
           {footer && (
             <p className={cn("text-[11px]", "text-[color:var(--wa-meta)]")}>{footer}</p>
