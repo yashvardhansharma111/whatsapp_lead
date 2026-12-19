@@ -16,9 +16,8 @@ type Channel = keyof ChannelPrefs;
 
 const CHANNELS: { key: Channel; label: string }[] = [
   { key: "inApp", label: "In-app" },
-  { key: "desktop", label: "Desktop" },
+  { key: "desktop", label: "Browser" },
   { key: "sound", label: "Sound" },
-  { key: "email", label: "Email" },
 ];
 
 export function NotificationsTab() {
@@ -113,8 +112,9 @@ export function NotificationsTab() {
           <div className="min-w-0">
             <h2 className="font-semibold text-slate-900">Per-event preferences</h2>
             <p className="mt-0.5 text-sm leading-snug text-slate-500">
-              In-app is the toast and the bell, Desktop is your browser&apos;s own notification, and Sound
-              plays alongside the toast.
+              In-app is the toast and the bell, Browser is your browser&apos;s own notification — the one
+              that reaches you with Waboxa closed — and Sound plays alongside the toast. Nothing is sent
+              by email or text, and nothing leaves your browser.
             </p>
           </div>
         </div>
