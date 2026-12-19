@@ -12,6 +12,7 @@ import { cn, formatTime } from "@/lib/utils";
 import { formatBytes } from "@/lib/attachments";
 import { displayPhone } from "@/lib/phone";
 import type { InboxMessage } from "../ConversationList";
+import { friendlyWhatsAppError } from "@/lib/whatsappErrors";
 
 type MessageStatus = "READ" | "DELIVERED" | "SENT" | "FAILED" | "PENDING";
 // ─── Bubbles ──────────────────────────────────────────────────────────────────
@@ -820,24 +821,38 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
 }
 
 /**
- * What WhatsApp said when it refused to deliver this.
+ * Why WhatsApp refused to deliver this, in one line.
  *
- * The mark alone said "this did not go" and nothing more, so "why did my message not
- * send?" had no answer anywhere — not on the screen, and not in the record either, since
- * the reason Meta gave was being collected and then dropped. It is kept now, and this is
- * where it is read.
+ * Meta's own text is written for someone reading an API response — a paragraph of jargon
+ * with a two-hundred-character billing URL inside it. Printed as it came, it filled the
+ * bubble and scrolled sideways and still did not say what to do. Each reason we know is
+ * said in plain words instead, and the fix is a link rather than a wall of query string.
+ * The code stays, small, because that is what support asks for.
  */
 function FailureReason({ message }: { message: InboxMessage }) {
   if (message.status !== "FAILED") return null;
   const failure = (message.metadata as { failure?: { code?: number | null; title?: string | null; detail?: string | null } } | null)?.failure;
   if (!failure) return null;
 
-  const said = str(failure.detail) ?? str(failure.title);
+  const { text, action } = friendlyWhatsAppError(failure.code, failure.detail, failure.title);
   return (
-    <p className="mt-1.5 rounded-md bg-rose-50 px-2 py-1 text-[11px] leading-snug text-rose-800 ring-1 ring-inset ring-rose-200">
-      <span className="font-medium">WhatsApp did not deliver this.</span>{" "}
-      {said ?? "No reason was given."}
-      {failure.code ? <span className="text-rose-600"> (error {failure.code})</span> : null}
+    <p
+      className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[11px] leading-snug text-rose-700"
+      // Meta's own words, for anyone who needs to quote them to support.
+      title={str(failure.detail) ?? str(failure.title) ?? undefined}
+    >
+      <span>{text}</span>
+      {action && (
+        <a
+          href={action.href}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium underline underline-offset-2 hover:text-rose-900"
+        >
+          {action.label}
+        </a>
+      )}
+      {failure.code ? <span className="text-rose-400">· {failure.code}</span> : null}
     </p>
   );
 }
