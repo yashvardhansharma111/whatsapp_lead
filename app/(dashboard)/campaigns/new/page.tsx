@@ -319,25 +319,13 @@ function NewCampaign() {
   const finalNumbers = analysis.valid.filter((p) => !removed.has(p));
   const overLimit = finalNumbers.length > BROADCAST_MAX_NUMBERS;
 
-  // Fetch WhatsApp messaging tier so we can warn if the broadcast approaches the daily cap.
-  const TIER_LIMITS: Record<string, number> = {
-    TIER_1K:        1_000,
-    TIER_10K:      10_000,
-    TIER_100K:    100_000,
-    TIER_UNLIMITED: Infinity,
-  };
-  const { data: waHealth } = useQuery<{ messagingLimitTier?: string }>({
-    queryKey: ["whatsapp-health-tier"],
-    queryFn: async () => {
-      const r = await fetch("/api/settings/whatsapp-health");
-      const j = await r.json();
-      // health endpoint returns an array (one per integration); use the first
-      const first = Array.isArray(j.data) ? j.data[0] : j.data;
-      return first ?? {};
-    },
-    staleTime: 5 * 60_000,
-  });
-  const tierLimit = waHealth?.messagingLimitTier ? (TIER_LIMITS[waHealth.messagingLimitTier] ?? Infinity) : Infinity;
+  // The allowance is this number's portfolio limit, read from Meta. The old health
+  // lookup never returned a tier, so the warning below used to stay silent while the
+  // banner showed a stale 250.
+  const tierLimit =
+    allowance && !allowance.unlimited && typeof allowance.cap === "number" && allowance.cap > 0
+      ? allowance.cap
+      : Infinity;
   const approachingTier = isFinite(tierLimit) && finalNumbers.length > tierLimit * 0.8;
   const overTier        = isFinite(tierLimit) && finalNumbers.length > tierLimit;
 
@@ -650,8 +638,8 @@ function NewCampaign() {
               <span className="font-medium">
                 {(allowance.remaining ?? 0).toLocaleString()} of {allowance.cap?.toLocaleString()} left
               </span>{" "}
-              in this number&apos;s 24-hour limit ({allowance.used.toLocaleString()} already used,
-              tier {allowance.tier}). An audience larger than this is refused.
+              in this number&apos;s 24-hour limit ({allowance.used.toLocaleString()} already used).
+              An audience larger than this is refused.
             </div>
           )}
 
