@@ -75,7 +75,7 @@ export function MediaPicker({
       <label
         htmlFor={`${idPrefix}-file`}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition",
+          "relative flex cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border-2 border-dashed px-4 py-5 text-center transition",
           state === "done"  && "border-emerald-300 bg-emerald-50/70",
           state === "error" && "border-rose-300 bg-rose-50/70",
           (state === "idle" || state === "uploading") && "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100",
@@ -108,7 +108,7 @@ export function MediaPicker({
         <input
           id={`${idPrefix}-file`}
           type="file"
-          className="sr-only"
+          className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
           accept={FILE_ACCEPT[format]}
           onChange={(e) => {
             const file = e.target.files?.[0];

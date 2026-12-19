@@ -122,7 +122,7 @@ export function HeaderMediaInput({
         <div>
           <label
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition",
+              "relative flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed px-4 py-6 text-center transition",
               uploadState === "done"
                 ? "border-emerald-300 bg-emerald-50"
                 : uploadState === "error"
@@ -161,9 +161,11 @@ export function HeaderMediaInput({
                 </span>
               </>
             )}
+            {/* Cover the dropzone. A clipped 1px input (sr-only) is what the file
+                dialog focuses, and that focus scrolls the app shell off screen. */}
             <input
               type="file"
-              className="sr-only"
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
               accept={
                 headerType === "IMAGE"
                   ? "image/jpeg,image/png,image/webp"

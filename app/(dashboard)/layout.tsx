@@ -102,11 +102,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         *
         * Fixed, the shell is always exactly the viewport and contributes no height at
         * all, so there is nothing for the document to scroll. Anchored at the top with
-        * h-dvh rather than inset-0 so a phone's shrinking toolbar still works. */}
+        * h-dvh rather than inset-0 so a phone's shrinking toolbar still works.
+        *
+        * overflow-clip, not overflow-hidden. Hidden still creates a scroll container,
+        * and focusing a clipped file input (the upload control) makes the browser
+        * scroll that container until the sidebar and page are above the clip — the
+        * person is left with this background and nothing else. Clip cannot be scrolled. */}
       {/* The drawer and the button that opens it sit in different components. */}
       <MobileNavProvider>
       <div
-        className="fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-[#f6f7f9]"
+        className="fixed inset-x-0 top-0 flex h-dvh overflow-clip bg-[#f6f7f9]"
         style={brandStyle(brand)}
       >
       <Sidebar

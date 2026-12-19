@@ -745,10 +745,12 @@ function NewCampaign() {
               <Trash2 className="h-3.5 w-3.5" />
               Clear
             </Button>
+            {/* Kept in the corner of the viewport. sr-only clips this to 1px, and
+                opening the picker then scrolls the whole app shell out of view. */}
             <input
               ref={fileInput}
               type="file"
-              className="sr-only"
+              className="pointer-events-none fixed top-0 left-0 h-px w-px opacity-0"
               accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => {
                 const f = e.target.files?.[0];

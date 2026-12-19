@@ -293,26 +293,27 @@ function ImportFlow<T>({ onClose, config }: { onClose: () => void; config: Impor
         <div>
           {/* A <label> for the input rather than a button calling input.click(): the
               native tap-to-pick works on every phone browser, including in-app ones. */}
-          <input
-            id={fileInputId}
-            type="file"
-            accept={ACCEPT}
-            className="sr-only"
-            disabled={parsing}
-            onChange={(e) => {
-              handleFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
           <label
             htmlFor={fileInputId}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              handleFile(e.dataTransfer.files?.[0]);
+              // The file input covers this label, so the browser also fires its
+              // change event for the same drop. Handling it here as well imported twice.
             }}
-            className="flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center transition hover:border-emerald-400 hover:bg-emerald-50/40 sm:px-6 sm:py-12 [input:focus-visible+&]:outline-2 [input:focus-visible+&]:outline-offset-2 [input:focus-visible+&]:outline-emerald-600"
+            className="relative flex w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center transition hover:border-emerald-400 hover:bg-emerald-50/40 sm:px-6 sm:py-12 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-emerald-600"
           >
+            <input
+              id={fileInputId}
+              type="file"
+              accept={ACCEPT}
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+              disabled={parsing}
+              onChange={(e) => {
+                handleFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
             {parsing ? (
               <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
             ) : (
