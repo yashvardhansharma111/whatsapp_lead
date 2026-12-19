@@ -99,7 +99,7 @@ function CardPreview({ card, draft }: { card: TemplateCardDraft; draft: Template
  */
 export function TemplatePreview({ draft }: { draft: TemplateDraft }) {
   const isAuth = draft.category === "AUTHENTICATION";
-  const isCarousel = draft.templateType === "CAROUSEL";
+  const isCarousel = draft.templateType === "CAROUSEL" || (draft.cards?.length ?? 0) > 0;
 
   const bodyText = isAuth
     ? "*123456* is your verification code."

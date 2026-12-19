@@ -44,7 +44,8 @@ import { Badge, Button, Card, Field, Modal, PageHeader, inputClass } from "@/com
 import { COUNTRIES } from "@/components/ui/PhoneInput";
 import { useToast } from "@/components/ui/toast";
 import { useSegments } from "@/hooks/useSegments";
-import { HeaderMediaInput, type MediaHeaderType } from "@/components/campaigns/HeaderMediaInput";
+import { HeaderMediaInput, type HeaderMediaValue, type MediaHeaderType } from "@/components/campaigns/HeaderMediaInput";
+import { CarouselCards } from "@/components/inbox/message/CarouselCards";
 import {
   ExcludedSummary,
   RecipientReview,
@@ -106,6 +107,10 @@ interface BroadcastPayload {
   scheduledAt?: string;
   headerMediaId?: string;
   headerMediaUrl?: string;
+  /** One entry per carousel card, in card order. */
+  cardMedia?: { id?: string | null; link?: string | null }[];
+  /** Card body variables, one list per card. */
+  cardVarMapping?: string[][];
   whatsappIntegrationId?: string;
   ttlSeconds?: number;
   dryRun?: boolean;
@@ -294,7 +299,9 @@ function NewCampaign() {
   // Dynamic URL buttons: where each link's {{1}} comes from, like the body variables.
   const [urlSource, setUrlSource] = useState<VarSource[]>([]);
   const [urlText, setUrlText] = useState<string[]>([]);
-  const [media, setMedia] = useState({ mediaId: "", mediaUrl: "" });
+  const [media, setMedia] = useState<HeaderMediaValue>({ mediaId: "", mediaUrl: "" });
+  const [cardMedia, setCardMedia] = useState<HeaderMediaValue[]>([]);
+  const [cardVarText, setCardVarText] = useState<string[][]>([]);
 
   const { showToast } = useToast();
 
@@ -351,6 +358,11 @@ function NewCampaign() {
   const slotCount = detectBodyVarSlots(template?.body ?? "");
   const slotNames = extractBodyVarNames(template?.body ?? "");
   const urlButtons = template ? dynamicUrlButtons(template) : [];
+  const carouselCards =
+    template && (template.templateType === "CAROUSEL" || (template.cards?.length ?? 0) > 0)
+      ? (template.cards ?? [])
+      : [];
+  const cardSlotCounts = carouselCards.map((card) => detectBodyVarSlots(card.body ?? ""));
   const mediaHeader =
     template?.headerType === "IMAGE" || template?.headerType === "VIDEO" || template?.headerType === "DOCUMENT"
       ? (template.headerType as MediaHeaderType)
@@ -380,6 +392,8 @@ function NewCampaign() {
     setUrlSource(urlButtons.map(() => "custom"));
     setUrlText(urlButtons.map(() => ""));
     setMedia({ mediaId: "", mediaUrl: "" });
+    setCardMedia(carouselCards.map(() => ({ mediaId: "", mediaUrl: "" })));
+    setCardVarText(cardSlotCounts.map((n) => Array.from({ length: n }, () => "")));
   }
 
   const bodyVarMapping = varSource.map((src, i) => (src === "custom" ? (varText[i] ?? "").trim() : src));
@@ -406,6 +420,15 @@ function NewCampaign() {
   if (!sendFromId) blockers.push("Select a WhatsApp number to send from");
   if (!template) blockers.push("Select an approved template");
   if (mediaHeader && !media.mediaId && !media.mediaUrl.trim()) blockers.push(`Add the template's ${mediaHeader.toLowerCase()}`);
+  carouselCards.forEach((card, i) => {
+    const picked = cardMedia[i];
+    if (!picked?.mediaId && !picked?.mediaUrl?.trim() && !card.headerUrl?.trim()) {
+      blockers.push(`Add the picture for carousel card ${i + 1}`);
+    }
+    cardSlotCounts[i] && cardVarText[i]?.forEach((value, slot) => {
+      if (!value.trim()) blockers.push(`Fill in {{${slot + 1}}} on carousel card ${i + 1}`);
+    });
+  });
   if (missingVar) blockers.push("Fill in every template variable");
   if (missingUrl) blockers.push("Fill in the link for every button");
   if (scheduleInvalid) blockers.push("Pick a date and time to schedule");
@@ -430,6 +453,17 @@ function NewCampaign() {
     company: "[company]",
     fields: firstFields,
   };
+  const previewCards = carouselCards.map((card, i) => ({
+    headerFormat: card.headerFormat ?? null,
+    headerUrl:
+      cardMedia[i]?.storedUrl ||
+      cardMedia[i]?.mediaUrl?.trim() ||
+      card.headerUrl ||
+      null,
+    body: renderTemplateBody(card.body ?? "", cardVarText[i] ?? []),
+    buttons: card.buttons ?? [],
+  }));
+
   const previewLinks = resolveBodyParams(
     urlButtonMapping.map((m, i) => (urlSource[i] === "custom" && !m ? "{{1}}" : m)),
     sampleRecipient,
@@ -481,6 +515,13 @@ function NewCampaign() {
       ...(asSchedule && scheduleDate && { scheduledAt: scheduleDate.toISOString() }),
       ...(media.mediaId && { headerMediaId: media.mediaId }),
       ...(!media.mediaId && media.mediaUrl.trim() && { headerMediaUrl: media.mediaUrl.trim() }),
+      ...(carouselCards.length > 0 && {
+        cardMedia: carouselCards.map((card, i) => ({
+          id: cardMedia[i]?.mediaId || null,
+          link: cardMedia[i]?.mediaUrl?.trim() || cardMedia[i]?.storedUrl || card.headerUrl || null,
+        })),
+        cardVarMapping: cardVarText.map((row) => row.map((v) => v.trim())),
+      }),
       whatsappIntegrationId: sendFromId,
       ...(ttlHours && Number(ttlHours) > 0 && { ttlSeconds: Number(ttlHours) * 3600 }),
     };
@@ -896,10 +937,18 @@ function NewCampaign() {
               >
                 <option value="">— Select an approved template —</option>
                 {approved.map((t) => {
-                  const unsupported = unsupportedTemplateReason(t);
+                  const carousel = t.templateType === "CAROUSEL" || (t.cards?.length ?? 0) > 0;
+                  const unsupported = carousel ? null : unsupportedTemplateReason(t);
+                  const kind = carousel
+                    ? "CAROUSEL"
+                    : t.category === "AUTHENTICATION"
+                      ? "AUTH"
+                      : t.headerType && t.headerType !== "NONE"
+                        ? t.headerType
+                        : t.category;
                   return (
                     <option key={t.id} value={t.id} disabled={!!unsupported} title={unsupported ?? undefined}>
-                      [{t.category}] {t.name} ({t.language}){unsupported ? " — not supported" : ""}
+                      [{kind}] {t.name} ({t.language}){unsupported ? " — not supported" : ""}
                     </option>
                   );
                 })}
@@ -931,6 +980,55 @@ function NewCampaign() {
               onChange={setMedia}
               onError={(msg) => showToast(msg, "error")}
             />
+          )}
+
+          {carouselCards.length > 0 && template && (
+            <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+              <p className="text-sm font-medium text-slate-800">
+                Carousel cards
+                <span className="ml-1 text-xs font-normal text-slate-500">
+                  Each card needs its own picture. Leave one alone only if the template already has a link for it.
+                </span>
+              </p>
+              {carouselCards.map((card, i) => (
+                <div key={`${template.id}-card-${i}`} className="space-y-2 rounded-lg bg-slate-50 p-3">
+                  <p className="text-xs font-medium text-slate-700">
+                    Card {i + 1}
+                    <span className="ml-1 font-normal uppercase text-slate-400">{card.headerFormat}</span>
+                  </p>
+                  {card.headerFormat && (
+                    <HeaderMediaInput
+                      key={`${template.id}-card-media-${i}`}
+                      templateId={template.id}
+                      headerType={card.headerFormat === "VIDEO" ? "VIDEO" : "IMAGE"}
+                      value={cardMedia[i] ?? { mediaId: "", mediaUrl: "" }}
+                      onChange={(v) => setCardMedia((prev) => prev.map((row, j) => (j === i ? v : row)))}
+                      onError={(msg) => showToast(msg, "error")}
+                    />
+                  )}
+                  {cardSlotCounts[i] > 0 && (
+                    <div className="space-y-2">
+                      {Array.from({ length: cardSlotCounts[i] }, (_, slot) => (
+                        <input
+                          key={slot}
+                          value={cardVarText[i]?.[slot] ?? ""}
+                          onChange={(e) =>
+                            setCardVarText((prev) =>
+                              prev.map((row, j) =>
+                                j === i ? row.map((v, k) => (k === slot ? e.target.value : v)) : row,
+                              ),
+                            )
+                          }
+                          className={inputClass}
+                          placeholder={`Card ${i + 1} {{${slot + 1}}}`}
+                          aria-label={`Card ${i + 1} variable ${slot + 1}`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
 
           {slotCount > 0 && (
@@ -1032,7 +1130,12 @@ function NewCampaign() {
         <Card className="p-4 sm:p-5">
           <SectionTitle step={4} title="Preview" />
           {template ? (
-            <MessagePreview template={template} values={previewValues} caption={`Sample for ${sampleNumber}`} />
+            <MessagePreview
+              template={template}
+              values={previewValues}
+              cards={previewCards}
+              caption={`Sample for ${sampleNumber}`}
+            />
           ) : (
             <p className="text-sm text-slate-500">Select a template to see the message your recipients will get.</p>
           )}
@@ -1187,6 +1290,7 @@ function NewCampaign() {
             <MessagePreview
               template={template}
               values={confirm.review.sample.bodyParams}
+              cards={previewCards}
               caption={`Exactly as sent to +${confirm.review.sample.phone}`}
             />
 
@@ -1247,30 +1351,68 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "em
 }
 
 /** The template as a WhatsApp chat bubble, with its variables filled in. */
-function MessagePreview({ template, values, caption }: { template: TemplateDTO; values: string[]; caption: string }) {
+function MessagePreview({
+  template,
+  values,
+  cards,
+  caption,
+}: {
+  template: TemplateDTO;
+  values: string[];
+  cards: { headerFormat?: string | null; headerUrl?: string | null; body?: string | null; buttons?: { type?: string | null; text?: string | null; url?: string | null }[] | null }[];
+  caption: string;
+}) {
   const buttons = Array.isArray(template.buttons) ? template.buttons : [];
+  const header = template.headerType ?? "NONE";
+  const headerImage =
+    header === "IMAGE" && template.headerContent?.startsWith("http") ? template.headerContent : null;
   return (
     <div className="rounded-xl bg-[#efeae2] p-3 sm:p-4">
-      <div className="max-w-sm rounded-lg rounded-tl-none bg-white p-2.5 shadow-sm">
-        {template.headerType === "TEXT" && template.headerContent && (
-          <p className="mb-1 text-sm font-semibold text-slate-900">{template.headerContent}</p>
+      <div className="max-w-sm overflow-hidden rounded-lg rounded-tl-none bg-white shadow-sm">
+        {header === "TEXT" && template.headerContent && (
+          <p className="px-2.5 pt-2 text-sm font-semibold text-slate-900">
+            {renderTemplateBody(template.headerContent, values)}
+          </p>
         )}
-        {template.headerType && template.headerType !== "TEXT" && (
-          <div className="mb-2 flex h-28 items-center justify-center rounded-md bg-slate-100 text-xs font-medium text-slate-500">
-            {template.headerType === "IMAGE" ? "🖼 Image" : template.headerType === "VIDEO" ? "🎬 Video" : "📄 Document"}
+        {header === "LOCATION" && (
+          <div className="m-1.5 flex h-24 items-center justify-center rounded-md bg-slate-100 text-xs font-medium text-slate-500">
+            Location
           </div>
         )}
-        <p className="whitespace-pre-wrap break-words text-sm text-slate-800">
-          {renderTemplateBody(template.body, values)}
-        </p>
-        {template.footer && <p className="mt-1 text-xs text-slate-400">{template.footer}</p>}
+        {(header === "IMAGE" || header === "VIDEO" || header === "DOCUMENT") && (
+          headerImage ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a customer CDN URL, not a bundled asset
+            <img src={headerImage} alt="" className="h-32 w-full object-cover" />
+          ) : (
+            <div className="m-1.5 flex h-28 items-center justify-center rounded-md bg-slate-100 text-xs font-medium text-slate-500">
+              {header === "IMAGE" ? "Image" : header === "VIDEO" ? "Video" : "Document"}
+            </div>
+          )
+        )}
+        <div className="p-2.5">
+          {template.ltoText?.trim() && (
+            <p className="mb-1.5 inline-flex rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+              {template.ltoText}
+            </p>
+          )}
+          <p className="whitespace-pre-wrap break-words text-sm text-slate-800">
+            {template.category === "AUTHENTICATION"
+              ? `${values[0]?.trim() || "123456"} is your verification code.`
+              : renderTemplateBody(template.body, values)}
+          </p>
+          {cards.length > 0 && <CarouselCards className="mt-2" cards={cards} />}
+          {template.footer && <p className="mt-1 text-xs text-slate-400">{template.footer}</p>}
+        </div>
         {buttons.length > 0 && (
-          <div className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
-            {buttons.map((b, i) => (
+          <div className="divide-y divide-slate-100 border-t border-slate-100">
+            {buttons.slice(0, 3).map((b, i) => (
               <p key={i} className="py-1.5 text-center text-sm font-medium text-sky-600">
-                {b.text || b.type}
+                {b.text || (b.type === "OTP" ? "Copy code" : b.type)}
               </p>
             ))}
+            {buttons.length > 3 && (
+              <p className="py-1.5 text-center text-sm font-medium text-sky-600">See all options</p>
+            )}
           </div>
         )}
       </div>

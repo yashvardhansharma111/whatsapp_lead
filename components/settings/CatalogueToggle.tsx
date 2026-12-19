@@ -139,7 +139,7 @@ export function CatalogueToggle({ integrationId, disabled }: { integrationId: st
           role="switch"
           aria-checked={on}
           aria-label="Product catalogue"
-          disabled={disabled || busy || none || Boolean(data?.error)}
+          disabled={disabled || busy || (!on && (none || (Boolean(data?.error) && catalogues.length === 0)))}
           onClick={toggle}
           className={cn(
             "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:opacity-50",

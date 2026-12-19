@@ -57,6 +57,19 @@ interface TemplateOption {
   }[] | null;
 }
 
+/** So a carousel is obvious in the list, not hidden behind a name that looks like any other template. */
+function templateOptionLabel(t: TemplateOption): string {
+  const kind =
+    t.templateType === "CAROUSEL" || (t.cards?.length ?? 0) > 0
+      ? "CAROUSEL"
+      : t.category === "AUTHENTICATION"
+        ? "AUTH"
+        : t.headerType && t.headerType !== "NONE"
+          ? t.headerType
+          : t.category;
+  return `[${kind}] ${t.name} (${t.language})`;
+}
+
 /** The shape the variable helpers expect, with the nullable columns filled in. */
 const asShape = (t: TemplateOption): TemplateShape => ({
   body: t.body ?? "",
@@ -152,7 +165,10 @@ export function TemplateComposer({
   const headerSlots = header === "TEXT" ? detectBodyVarSlots(selected?.headerContent ?? "") : 0;
 
   // A carousel's cards, so each can be given its own picture at send time.
-  const cards = (selected?.templateType === "CAROUSEL" ? selected?.cards : null) ?? [];
+  const cards =
+    (selected?.templateType === "CAROUSEL" || (selected?.cards?.length ?? 0) > 0
+      ? selected?.cards
+      : null) ?? [];
   const buttons = selected ? templateButtons(asShape(selected)) : [];
 
   const missing =
@@ -281,7 +297,7 @@ export function TemplateComposer({
                 <option value="">Choose a template…</option>
                 {options.map((t) => (
                   <option key={t.id} value={t.id}>
-                    [{t.category}] {t.name} ({t.language})
+                    {templateOptionLabel(t)}
                   </option>
                 ))}
               </select>
