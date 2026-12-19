@@ -25,6 +25,9 @@ interface Available {
   error: string | null;
   /** The catalogue this number is pointed at, as stored. */
   connected?: string | null;
+  /** Meta's own answer: is this number showing a catalogue to its customers? */
+  liveAtMeta?: boolean | null;
+  cartEnabled?: boolean | null;
 }
 
 const COMMERCE_MANAGER = "https://business.facebook.com/commerce";
@@ -94,8 +97,17 @@ export function CatalogueToggle({ integrationId, disabled }: { integrationId: st
   const choosing = catalogues.length > 1;
   const chosen = catalogues.find((c) => c.id === data?.connected);
 
+  // Somebody who connected their catalogue in Commerce Manager by hand has a working
+  // catalogue and should be told so, even on the path where we cannot list it. Saying
+  // only "not approved" reads as "your catalogue is broken", which it is not.
+  const liveHint = data?.liveAtMeta
+    ? `Your catalogue is live: customers can open it from the catalogue icon in their chat${
+        data.cartEnabled ? ' and add items to a basket' : ''
+      }. `
+    : '';
+
   const hint = data?.error
-    ? data.error
+    ? liveHint + data.error
     : on
       ? `Connected to ${chosen?.name ?? chosen?.id ?? "a catalogue"}. Products can be sent from the inbox.`
       : none

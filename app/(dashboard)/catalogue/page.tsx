@@ -15,6 +15,9 @@ interface NumberStatus {
   catalogId: string | null;
   connected: boolean;
   isDefault: boolean;
+  /** Meta's own answer: is this number showing a catalogue to its customers? */
+  liveAtMeta: boolean | null;
+  cartEnabled: boolean | null;
 }
 interface Product {
   id: string;
@@ -93,16 +96,33 @@ export default function CataloguePage() {
                 key={n.id}
                 className={cn(
                   "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5",
-                  n.connected ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200",
+                  n.connected || n.liveAtMeta
+                    ? "border-emerald-200 bg-emerald-50/50"
+                    : "border-slate-200",
                 )}
               >
-                <Package className={cn("h-4 w-4 shrink-0", n.connected ? "text-emerald-600" : "text-slate-400")} />
+                <Package
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    n.connected || n.liveAtMeta ? "text-emerald-600" : "text-slate-400",
+                  )}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-slate-800">
                     {n.displayName || n.phoneNumber}
                   </p>
+                  {/* "No catalogue connected" was a statement about our own database, and
+                      it was wrong for anybody who connected theirs in Commerce Manager by
+                      hand — their customers were being shown a catalogue the whole time.
+                      Meta's answer comes first; ours is the fallback. */}
                   <p className="text-xs text-slate-500">
-                    {n.connected ? `Catalogue ${n.catalogId}` : "No catalogue connected"}
+                    {n.connected
+                      ? `Catalogue ${n.catalogId}`
+                      : n.liveAtMeta
+                        ? `Live for customers${n.cartEnabled ? " · basket on" : ""}`
+                        : n.liveAtMeta === false
+                          ? "Not shown to customers"
+                          : "No catalogue connected"}
                   </p>
                 </div>
                 {/* Connecting happens on the number's own card in Settings, next to the
