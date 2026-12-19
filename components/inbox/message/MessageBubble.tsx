@@ -123,6 +123,7 @@ export function MessageBubble({
             {outbound && <StatusTick status={message.status} />}
           </span>
         </div>
+        {outbound && <FailureReason message={message} />}
       </div>
       {outbound && replyBtn}
     </div>
@@ -815,6 +816,29 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
         className="max-h-[90dvh] max-w-full rounded-lg object-contain shadow-2xl"
       />
     </div>
+  );
+}
+
+/**
+ * What WhatsApp said when it refused to deliver this.
+ *
+ * The mark alone said "this did not go" and nothing more, so "why did my message not
+ * send?" had no answer anywhere — not on the screen, and not in the record either, since
+ * the reason Meta gave was being collected and then dropped. It is kept now, and this is
+ * where it is read.
+ */
+function FailureReason({ message }: { message: InboxMessage }) {
+  if (message.status !== "FAILED") return null;
+  const failure = (message.metadata as { failure?: { code?: number | null; title?: string | null; detail?: string | null } } | null)?.failure;
+  if (!failure) return null;
+
+  const said = str(failure.detail) ?? str(failure.title);
+  return (
+    <p className="mt-1.5 rounded-md bg-rose-50 px-2 py-1 text-[11px] leading-snug text-rose-800 ring-1 ring-inset ring-rose-200">
+      <span className="font-medium">WhatsApp did not deliver this.</span>{" "}
+      {said ?? "No reason was given."}
+      {failure.code ? <span className="text-rose-600"> (error {failure.code})</span> : null}
+    </p>
   );
 }
 
