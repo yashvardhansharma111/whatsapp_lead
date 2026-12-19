@@ -147,7 +147,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           plan={plan}
           reseller={isReseller}
         />
-        <main className="scrollbar-slim flex-1 overflow-auto p-4 lg:p-6">{children}</main>
+        <main className="scrollbar-slim min-h-0 flex-1 overflow-auto p-4 lg:p-6">{children}</main>
       </div>
 
       {/* WhatsApp onboarding is for client accounts; resellers never connect a number. */}

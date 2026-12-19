@@ -173,11 +173,17 @@ function InboxPageInner() {
   }, [all, teamData, userId, userName, userAvatar]);
 
   return (
-    // The dashboard <main> adds p-4/lg:p-6 and the topbar is h-16 — cancel both so
-    // the inbox owns the full viewport and each column scrolls independently. dvh, not
-    // vh, so the composer stays above the on-screen keyboard and mobile browser chrome.
+    // Sized from the space it is actually given, not from the viewport.
+    //
+    // It used to be the viewport less 4rem for the top bar. That is only right when the
+    // top bar is the only thing above it — put a banner there, as viewing another
+    // account does, and the inbox is a banner taller than the room it has, so the
+    // composer drops off the bottom of the screen with nothing to scroll it back.
+    //
+    // <main> already has the correct height, so 100% of it is right whatever sits above;
+    // the extra is the padding these negative margins bleed over (p-4, lg:p-6).
     // Phones show the list OR the open thread; md+ shows both side by side.
-    <div className="-m-4 flex h-[calc(100dvh-4rem)] overflow-hidden bg-white lg:-m-6">
+    <div className="-m-4 flex h-[calc(100%+2rem)] overflow-hidden bg-white lg:-m-6 lg:h-[calc(100%+3rem)]">
       <ConversationList
         conversations={conversations}
         selectedId={openId}
