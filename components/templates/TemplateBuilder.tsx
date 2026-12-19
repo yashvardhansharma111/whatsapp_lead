@@ -339,8 +339,8 @@ export function TemplateBuilder({
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <p className="flex items-start gap-1.5 text-xs text-slate-600">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  Meta writes the wording of an authentication template. You choose the options,
-                  and pass the code as the first variable when you send it.
+                  The wording is fixed. You choose the options, and pass the code as the first
+                  variable when you send it.
                 </p>
                 <label className="flex items-center justify-between gap-3">
                   <span className="text-sm text-slate-700">Add &ldquo;do not share this code&rdquo;</span>
@@ -517,7 +517,7 @@ export function TemplateBuilder({
                   ))}
                 </div>
                 <p className="mt-1.5 text-[11px] text-slate-400">
-                  Meta&apos;s reviewer sees these. Customers never do.
+                  Customers never see these.
                 </p>
               </div>
             )}

@@ -509,8 +509,7 @@ export function InteractiveComposer({
             ))}
           </div>
           <p className="text-[11px] leading-snug text-slate-500">
-            WhatsApp only shows the address form to customers in these two countries. Anywhere
-            else, Meta refuses the message.
+            WhatsApp only shows the address form to customers in these two countries.
           </p>
         </div>
       )}

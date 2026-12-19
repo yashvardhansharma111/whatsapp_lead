@@ -133,7 +133,7 @@ export function HeaderMediaInput({
             {uploadState === "uploading" ? (
               <>
                 <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-                <span className="text-xs text-slate-500">Uploading to Meta…</span>
+                <span className="text-xs text-slate-500">Uploading…</span>
               </>
             ) : uploadState === "done" ? (
               <>
@@ -180,10 +180,6 @@ export function HeaderMediaInput({
               }}
             />
           </label>
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-400">
-            <Info className="h-3 w-3 shrink-0" />
-            File is uploaded directly to Meta and sent to every recipient.
-          </p>
         </div>
       ) : (
         <div>

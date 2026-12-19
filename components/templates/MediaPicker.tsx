@@ -130,12 +130,12 @@ export function MediaPicker({
             className={cn(inputClass, "text-xs", needsUrl && "border-amber-400 focus:ring-amber-400")}
             placeholder="https://cdn.example.com/product.jpg"
           />
-          <p className="mt-1 flex items-start gap-1 text-[11px] text-slate-400">
-            <Info className="mt-px h-3 w-3 shrink-0" />
-            {needsUrl
-              ? "Media storage isn't set up for this workspace, so paste a public link to the same file. Messages are sent from this URL."
-              : "Messages are sent from this URL. The upload above is only what Meta reviews."}
-          </p>
+          {needsUrl && (
+            <p className="mt-1 flex items-start gap-1 text-[11px] text-slate-400">
+              <Info className="mt-px h-3 w-3 shrink-0" />
+              Paste a public link to the same file. File storage isn&apos;t set up for this workspace.
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -76,15 +76,15 @@ export function CarouselEditor({
     <div className="space-y-3">
       <p className="flex items-start gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Every card is built the same way, which is Meta&apos;s rule, not ours. Design the first
-        card and the rest follow its shape. Between {LIMITS.carouselCardsMin} and {LIMITS.carouselCardsMax} cards.
+        Every card uses the same layout. Design the first card and the rest follow its shape.
+        Between {LIMITS.carouselCardsMin} and {LIMITS.carouselCardsMax} cards.
       </p>
 
       {outOfShape && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2">
           <p className="flex items-start gap-1.5 text-xs text-amber-800">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            These cards are no longer built the same way. Meta will refuse the template.
+            These cards no longer use the same layout.
           </p>
           <Button type="button" size="sm" variant="secondary" onClick={alignAll}>
             Match the first card

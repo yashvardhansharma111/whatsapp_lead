@@ -189,7 +189,7 @@ export function TemplatePreview({ draft }: { draft: TemplateDraft }) {
 
       {varsUnfilled && !isAuth && (
         <p className="mt-2 text-[11px] text-black/45">
-          Variables without an example are left as placeholders here, and Meta sees them the same way.
+          Variables without an example are left as placeholders.
         </p>
       )}
     </div>
