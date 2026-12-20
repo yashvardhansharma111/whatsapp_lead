@@ -34,6 +34,7 @@ interface Recipient {
    */
   clickUrl: string | null;
   failedReason: string | null;
+  errorCode: number | null;
   contact: { id: string; name: string | null; phone: string } | null;
 }
 
@@ -72,13 +73,24 @@ const CAMPAIGN_STATUS_STYLE: Record<string, string> = {
   CANCELLED:  "bg-slate-100 text-slate-500 ring-slate-400/20",
 };
 
-const RECIPIENT_STATUS_STYLE: Record<RecipientStatus, string> = {
+const RECIPIENT_STATUS_STYLE: Record<string, string> = {
   READ:      "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   DELIVERED: "bg-blue-50 text-blue-700 ring-blue-600/20",
   SENT:      "bg-slate-100 text-slate-600 ring-slate-500/20",
   FAILED:    "bg-rose-50 text-rose-700 ring-rose-600/20",
+  SKIPPED:   "bg-slate-100 text-slate-600 ring-slate-500/20",
   PENDING:   "bg-amber-50 text-amber-700 ring-amber-600/20",
 };
+
+function outcomeLabel(r: Recipient) {
+  if (
+    r.status === "FAILED" &&
+    (r.errorCode === 131049 || r.errorCode === 131050 || (r.failedReason ?? "").startsWith("Not sent:"))
+  ) {
+    return "SKIPPED";
+  }
+  return r.status;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -99,7 +111,7 @@ function exportCsv(recipients: Recipient[], campaignName: string) {
     r.readAt ? formatDate(r.readAt) : "",
     r.clickedAt ? formatDate(r.clickedAt) : "",
     r.clickCount || 0,
-    r.status,
+    outcomeLabel(r),
     r.failedReason ?? "",
   ]);
   const csv = [headers, ...rows]
@@ -387,13 +399,8 @@ export default function CampaignReportPage() {
                       </p>
                       <p className="text-xs text-slate-500">{r.phone}</p>
                     </div>
-                    <Badge
-                      className={
-                        RECIPIENT_STATUS_STYLE[r.status] ??
-                        "bg-slate-100 text-slate-600 ring-slate-500/20"
-                      }
-                    >
-                      {r.status}
+                    <Badge className={RECIPIENT_STATUS_STYLE[outcomeLabel(r)] ?? "bg-slate-100 text-slate-600 ring-slate-500/20"}>
+                      {outcomeLabel(r)}
                     </Badge>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-500 sm:grid-cols-4">
@@ -457,13 +464,8 @@ export default function CampaignReportPage() {
                         <ClickCell recipient={r} tracked={tracksClicks} />
                       </td>
                       <td className="px-4 py-3">
-                        <Badge
-                          className={
-                            RECIPIENT_STATUS_STYLE[r.status] ??
-                            "bg-slate-100 text-slate-600 ring-slate-500/20"
-                          }
-                        >
-                          {r.status}
+                        <Badge className={RECIPIENT_STATUS_STYLE[outcomeLabel(r)] ?? "bg-slate-100 text-slate-600 ring-slate-500/20"}>
+                          {outcomeLabel(r)}
                         </Badge>
                         {r.failedReason && (
                           <p

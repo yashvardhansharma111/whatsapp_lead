@@ -140,9 +140,17 @@ interface CampaignRow {
   totalCount: number;
   sentCount: number;
   failedCount: number;
+  /** Not sent on purpose: opted out, or already at WhatsApp's daily marketing limit. */
+  skippedCount?: number;
   deliveredCount: number;
   readCount: number;
   scheduledAt: string | null;
+}
+
+/** Stored as FAILED, but counted in skippedCount rather than failedCount. */
+function wasPassedOver(row: { errorCode?: number | null; failedReason?: string | null }) {
+  if (row.errorCode === 131049 || row.errorCode === 131050) return true;
+  return (row.failedReason ?? "").startsWith("Not sent:");
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1441,24 +1449,31 @@ function BroadcastProgress({ launch, onNew }: { launch: LaunchResult; onNew: () 
   const total = row?.totalCount ?? launch.total;
   const sent = row?.sentCount ?? 0;
   const failed = row?.failedCount ?? 0;
-  const processed = sent + failed;
+  const skipped = row?.skippedCount ?? 0;
+  const processed = sent + failed + skipped;
   const finished = !!row && (DONE.includes(row.status) || processed >= total);
   const pct = total > 0 ? Math.round((processed / total) * 100) : 0;
   // Scheduled and nothing has gone out yet. The server only returns `scheduledAt` for a
   // time still in the future, so this needs no clock read.
   const waiting = !!launch.scheduledAt && processed === 0 && !finished;
 
-  const { data: failures } = useQuery<{ phone: string; failedReason: string | null }[]>({
+  const { data: unsettled } = useQuery<{ phone: string; failedReason: string | null; errorCode: number | null }[]>({
     queryKey: ["campaigns", launch.campaignId, "failures"],
     queryFn: async () => {
       const res = await fetch(`/api/campaigns/${launch.campaignId}`);
       if (!res.ok) return [];
       const json = await res.json();
-      const recipients = (json.data?.recipients ?? []) as { phone: string; status: string; failedReason: string | null }[];
-      return recipients.filter((r) => r.status === "FAILED");
+      const recipients = (json.data?.recipients ?? []) as {
+        phone: string; status: string; failedReason: string | null; errorCode: number | null;
+      }[];
+      return recipients
+        .filter((r) => r.status === "FAILED")
+        .map((r) => ({ phone: r.phone, failedReason: r.failedReason, errorCode: r.errorCode }));
     },
-    enabled: finished && failed > 0,
+    enabled: finished && (failed > 0 || skipped > 0),
   });
+  const failures = (unsettled ?? []).filter((r) => !wasPassedOver(r));
+  const passedOver = Math.max(skipped, (unsettled ?? []).filter((r) => wasPassedOver(r)).length);
 
   return (
     <div>
@@ -1494,15 +1509,17 @@ function BroadcastProgress({ launch, onNew }: { launch: LaunchResult; onNew: () 
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
           <div className="flex h-full">
             <div className="h-full bg-emerald-500 transition-all" style={{ width: `${total ? (sent / total) * 100 : 0}%` }} />
+            <div className="h-full bg-slate-300 transition-all" style={{ width: `${total ? (skipped / total) * 100 : 0}%` }} />
             <div className="h-full bg-rose-500 transition-all" style={{ width: `${total ? (failed / total) * 100 : 0}%` }} />
           </div>
         </div>
         <p className="mt-1.5 text-right text-xs tabular-nums text-slate-500">{pct}%</p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className={cn("mt-4 grid grid-cols-2 gap-2", passedOver > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
           <Stat label="Total" value={total} />
           <Stat label="Success" value={sent} tone="emerald" />
           <Stat label="Failed" value={failed} tone={failed ? "rose" : undefined} />
+          {passedOver > 0 && <Stat label="Skipped" value={passedOver} tone="slate" />}
           <Stat label="Pending" value={Math.max(total - processed, 0)} tone="slate" />
         </div>
 
@@ -1519,7 +1536,15 @@ function BroadcastProgress({ launch, onNew }: { launch: LaunchResult; onNew: () 
           </p>
         )}
 
-        {failures && failures.length > 0 && (
+        {passedOver > 0 && (
+          <p className="mt-3 text-xs text-slate-500">
+            {passedOver.toLocaleString()} {passedOver === 1 ? "person was" : "people were"} not sent a message.
+            They had already had as many marketing messages as WhatsApp allows today, or they had turned marketing off.
+            That is not counted as a failure.
+          </p>
+        )}
+
+        {failures.length > 0 && (
           <details className="mt-4 rounded-lg bg-rose-50/60 px-3 py-2 text-xs ring-1 ring-inset ring-rose-100">
             <summary className="cursor-pointer font-medium text-rose-700">Why {failures.length} failed</summary>
             <ul className="scrollbar-slim mt-2 max-h-48 space-y-1 overflow-y-auto">
