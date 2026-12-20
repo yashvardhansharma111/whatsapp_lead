@@ -91,25 +91,23 @@ export function CatalogueToggle({ integrationId, disabled }: { integrationId: st
   });
 
   const catalogues = data?.catalogues ?? [];
-  const on = Boolean(data?.connected);
+  // Meta already showing the catalogue is "on", even when we never stored a catalogue id.
+  // The id is only how we list products here. Customers do not need it.
+  const live = Boolean(data?.liveAtMeta);
+  const on = Boolean(data?.connected) || live;
   const busy = isLoading || connect.isPending || disconnectIt.isPending;
-  const none = !isLoading && !data?.error && catalogues.length === 0;
+  const none = !isLoading && !data?.error && catalogues.length === 0 && !live;
   const choosing = catalogues.length > 1;
   const chosen = catalogues.find((c) => c.id === data?.connected);
 
-  // Somebody who connected their catalogue in Commerce Manager by hand has a working
-  // catalogue and should be told so, even on the path where we cannot list it. Saying
-  // only "not approved" reads as "your catalogue is broken", which it is not.
-  const liveHint = data?.liveAtMeta
-    ? `Your catalogue is live: customers can open it from the catalogue icon in their chat${
-        data.cartEnabled ? ' and add items to a basket' : ''
-      }. `
-    : '';
-
-  const hint = data?.error
-    ? liveHint + data.error
-    : on
-      ? `Connected to ${chosen?.name ?? chosen?.id ?? "a catalogue"}. Products can be sent from the inbox.`
+  const hint = on
+    ? live
+      ? `On. Customers can open it from the catalogue icon in their chat${
+          data?.cartEnabled ? " and add items to a basket" : ""
+        }.`
+      : `Connected to ${chosen?.name ?? chosen?.id ?? "a catalogue"}. Products can be sent from the inbox.`
+    : data?.error
+      ? data.error
       : none
         ? "This WhatsApp account has no catalogue yet. Create one in Meta Commerce Manager, then switch this on."
         : choosing
@@ -139,7 +137,7 @@ export function CatalogueToggle({ integrationId, disabled }: { integrationId: st
           role="switch"
           aria-checked={on}
           aria-label="Product catalogue"
-          disabled={disabled || busy || (!on && (none || (Boolean(data?.error) && catalogues.length === 0)))}
+          disabled={disabled || busy || (!on && none)}
           onClick={toggle}
           className={cn(
             "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:opacity-50",
