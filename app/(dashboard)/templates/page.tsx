@@ -161,12 +161,12 @@ export default function TemplatesPage() {
       <Badge className={STATUS_STYLE[t.status] ?? STATUS_STYLE.DRAFT}>
         {STATUS_LABEL[t.status] ?? t.status}
       </Badge>
-      {t.status === "REJECTED" && (
+      {t.rejectionReason && (
         <button
           onClick={() => setRejection(t)}
           className="text-rose-500 hover:text-rose-700"
-          aria-label="View rejection reason"
-          title="View rejection reason"
+          aria-label={t.status === "REJECTED" ? "View rejection reason" : "View why this was not submitted"}
+          title={t.status === "REJECTED" ? "View rejection reason" : "View why this was not submitted"}
         >
           <AlertCircle className="h-4 w-4" />
         </button>
@@ -419,8 +419,14 @@ export default function TemplatesPage() {
       <Modal
         open={Boolean(rejection)}
         onClose={() => setRejection(null)}
-        title="Rejection reason"
-        description={rejection ? `Meta rejected "${rejection.name}".` : ""}
+        title={rejection?.status === "REJECTED" ? "Rejection reason" : "Not submitted"}
+        description={
+          rejection
+            ? rejection.status === "REJECTED"
+              ? `Meta rejected "${rejection.name}".`
+              : `"${rejection.name}" was not sent to Meta.`
+            : ""
+        }
       >
         <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
           {rejection?.rejectionReason || "No reason was provided by Meta."}
