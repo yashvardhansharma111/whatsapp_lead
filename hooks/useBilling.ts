@@ -69,6 +69,7 @@ export interface PlanDTO {
   maxContacts: number;
   maxMsgPerMonth: number;
   maxAgents: number;
+  maxBusinesses: number;
   maxCampaigns: number;
   maxStorageMb: number;
   aiCredits: number;

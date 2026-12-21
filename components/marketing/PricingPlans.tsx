@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import type { PublicSection } from "@/lib/cms/sections";
 import { annualMonthlyPrice, formatPlanPrice } from "@/lib/cms/pricing";
+import { businessLimitLabel } from "@/lib/billing/publicPlans";
 import { CmsLink } from "@/components/marketing/home/CmsLink";
 
 type BillingCycle = "monthly" | "annual";
@@ -12,7 +13,17 @@ type BillingCycle = "monthly" | "annual";
  * The /pricing plan cards: the CMS "Pricing" section with every feature listed.
  * The homepage shows the same plans in a compact form.
  */
-export default function PricingPlans({ section }: { section: PublicSection<"pricing"> }) {
+export default function PricingPlans({
+  section,
+  showRates = false,
+  businessesByName = {},
+}: {
+  section: PublicSection<"pricing">;
+  /** Per-message prices are marketing copy. They only belong on the card while charging is on. */
+  showRates?: boolean;
+  /** Live plan caps, keyed by the plan's name. Missing names stay off the card. */
+  businessesByName?: Record<string, number>;
+}) {
   const { content } = section;
   const plans = section.items.plan;
   const discount = Math.min(Math.max(content.annualDiscountPercent, 0), 90);
@@ -52,6 +63,9 @@ export default function PricingPlans({ section }: { section: PublicSection<"pric
       <div className={`mt-12 grid gap-6 ${plans.length >= 3 ? "lg:grid-cols-3" : "mx-auto max-w-3xl md:grid-cols-2"} ${plans.length === 4 ? "xl:grid-cols-4" : ""}`}>
         {plans.map((plan) => {
           const price = isAnnual ? annualMonthlyPrice(plan.price, discount) : plan.price;
+          const businessCap = businessesByName[plan.name.trim().toLowerCase()];
+          const businessLine = businessCap === undefined ? null : businessLimitLabel(businessCap);
+          const hasRates = showRates && [plan.rateMarketing, plan.rateUtility, plan.rateAuthentication, plan.rateService].some((rate) => rate.trim());
 
           return (
             <div
@@ -93,7 +107,7 @@ export default function PricingPlans({ section }: { section: PublicSection<"pric
               {/* What WhatsApp charges per message, which is the same on every plan — it is
                   Meta's price, not ours. A buyer comparing CRMs is comparing these, and
                   leaving them off the card only delays the question. */}
-              {(plan.rateMarketing || plan.rateUtility || plan.rateAuthentication || plan.rateService) && (
+              {hasRates && (
                 <dl className="mt-6 rounded-xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-100">
                   <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                     Per message rates
@@ -120,6 +134,12 @@ export default function PricingPlans({ section }: { section: PublicSection<"pric
               )}
 
               <ul className="mt-8 flex-1 space-y-3">
+                {businessLine && (
+                  <li className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <span className="text-sm text-gray-700">{businessLine}</span>
+                  </li>
+                )}
                 {plan.features.map((feature, index) => (
                   <li key={`${feature}-${index}`} className="flex items-start gap-2.5">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />

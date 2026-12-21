@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import type { PublicSection } from "@/lib/cms/sections";
 import { annualMonthlyPrice, formatPlanPrice } from "@/lib/cms/pricing";
+import { businessLimitLabel } from "@/lib/billing/publicPlans";
 import { cn } from "@/lib/utils";
 import { Container, Reveal, SectionHeading, Stage } from "./primitives";
 import { stagger } from "./motion";
@@ -32,7 +33,13 @@ const GRID: Record<number, string> = {
   4: "lg:mx-0 lg:grid-cols-4",
 };
 
-export function Pricing({ section }: { section: PublicSection<"pricing"> }) {
+export function Pricing({
+  section,
+  businessesByName = {},
+}: {
+  section: PublicSection<"pricing">;
+  businessesByName?: Record<string, number>;
+}) {
   const { content } = section;
   const plans = section.items.plan;
   const reduced = useReducedMotion();
@@ -127,7 +134,9 @@ export function Pricing({ section }: { section: PublicSection<"pricing"> }) {
             {plans.map((plan, i) => {
               const price = isAnnual ? annualMonthlyPrice(plan.price, discount) : plan.price;
               const selected = plan.id === selectedId;
-              const features = plan.features.slice(0, MAX_FEATURES);
+              const businessCap = businessesByName[plan.name.trim().toLowerCase()];
+              const businessLine = businessCap === undefined ? null : businessLimitLabel(businessCap);
+              const features = (businessLine ? [businessLine, ...plan.features] : plan.features).slice(0, MAX_FEATURES);
 
               return (
                 <div key={plan.id} data-plan={plan.id} className="w-[85%] shrink-0 snap-center sm:w-[60%] lg:w-auto">

@@ -336,6 +336,10 @@ export default function PlansPage() {
                 {plan.description && <p className="mt-1 text-sm text-slate-500">{plan.description}</p>}
 
                 <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-600">
+                  <Feature>
+                    {plan.maxBusinesses <= 0 ? "Unlimited" : plan.maxBusinesses.toLocaleString()}{" "}
+                    {plan.maxBusinesses === 1 ? "business" : "businesses"}
+                  </Feature>
                   <Feature>{plan.maxAgents <= 0 ? "Unlimited" : plan.maxAgents} agent seats</Feature>
                   <Feature>{plan.maxContacts <= 0 ? "Unlimited" : plan.maxContacts.toLocaleString()} contacts</Feature>
                   <Feature>{plan.maxCampaigns <= 0 ? "Unlimited" : plan.maxCampaigns} campaigns / month</Feature>
@@ -381,6 +385,7 @@ function unlimited(n: number) {
 export function PlanComparisonTable({ plans }: { plans: PlanDTO[] }) {
   const rows = [
     { label: "Price / month",     get: (p: PlanDTO) => `₹${(p.priceMonthly / 100).toFixed(0)}` },
+    { label: "Businesses",        get: (p: PlanDTO) => unlimited(p.maxBusinesses) },
     { label: "Agents",            get: (p: PlanDTO) => unlimited(p.maxAgents) },
     { label: "Contacts",          get: (p: PlanDTO) => unlimited(p.maxContacts) },
     { label: "Messages / month",  get: (p: PlanDTO) => unlimited(p.maxMsgPerMonth) },

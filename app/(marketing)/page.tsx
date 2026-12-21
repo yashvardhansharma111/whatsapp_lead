@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { getHomeContent } from "@/lib/cms/content";
+import { loadPublicPlanFacts } from "@/lib/billing/publicPlans";
 import { Hero } from "@/components/marketing/home/Hero";
 import { TrustedLogos } from "@/components/marketing/home/TrustedLogos";
 import { Stats } from "@/components/marketing/home/Stats";
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
  * components/marketing/industries.ts, so it can never link somewhere that does not exist.
  */
 export default async function HomePage() {
-  const home = await getHomeContent();
+  const [home, facts] = await Promise.all([getHomeContent(), loadPublicPlanFacts()]);
 
   return (
     <>
@@ -75,7 +76,7 @@ export default async function HomePage() {
       {home.integrations.isActive && <Integrations section={home.integrations} />}
       {home.industries.isActive && <Industries section={home.industries} />}
       {home.testimonials.isActive && <Testimonials section={home.testimonials} />}
-      {home.pricing.isActive && <Pricing section={home.pricing} />}
+      {home.pricing.isActive && <Pricing section={home.pricing} businessesByName={facts.businessesByName} />}
       {home.faq.isActive && <Faq section={home.faq} />}
       {home.cta.isActive && <FinalCta section={home.cta} />}
       {home.newsletter.isActive && <Newsletter section={home.newsletter} />}

@@ -4,6 +4,7 @@ import { Check, Minus } from "lucide-react";
 import PricingPlans from "@/components/marketing/PricingPlans";
 import FaqAccordion, { type FaqItem } from "@/components/marketing/FaqAccordion";
 import { getSection } from "@/lib/cms/content";
+import { businessLimitLabel, loadPublicPlanFacts } from "@/lib/billing/publicPlans";
 import { cn } from "@/lib/utils";
 
 // Plan prices are managed in the CMS, so the description does not quote them.
@@ -145,7 +146,7 @@ function toCell(raw: string): string | boolean {
 }
 
 export default async function PricingPage() {
-  const pricing = await getSection("pricing");
+  const [pricing, facts] = await Promise.all([getSection("pricing"), loadPublicPlanFacts()]);
 
   // The table follows the plan cards: same names, same order, same featured column. It
   // used to be a second list written into this page, which could — and did — describe
@@ -187,6 +188,17 @@ export default async function PricingPage() {
         })),
       }));
 
+  const businessValues = planNames.map((name) => {
+    const count = facts.businessesByName[name.trim().toLowerCase()];
+    return count === undefined ? "—" : businessLimitLabel(count);
+  });
+  if (businessValues.some((value) => value !== "—") && groups[0]) {
+    groups[0].rows = [
+      { feature: "Businesses", hint: "WhatsApp numbers you can connect", values: businessValues },
+      ...groups[0].rows.filter((row) => row.feature !== "WhatsApp numbers" && row.feature !== "Businesses"),
+    ];
+  }
+
   return (
     <div>
       {/* Header + cards */}
@@ -203,7 +215,7 @@ export default async function PricingPage() {
           </div>
 
           <div className="mt-12">
-            <PricingPlans section={pricing} />
+            <PricingPlans section={pricing} showRates={facts.walletEnabled} businessesByName={facts.businessesByName} />
           </div>
         </div>
       </section>

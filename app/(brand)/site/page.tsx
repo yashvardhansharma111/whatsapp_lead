@@ -54,7 +54,7 @@ export default async function BrandLandingPage() {
   // Only the fields this page draws; the endpoint returns more.
   const plans: {
     id: string; displayName: string; description?: string | null; priceMonthly: number;
-    maxContacts: number; maxMsgPerMonth: number; maxAgents: number;
+    maxContacts: number; maxMsgPerMonth: number; maxAgents: number; maxBusinesses: number;
   }[] = plansJson?.data?.plans ?? [];
 
   // Scoped to this host, so each brand gets its own sections.
@@ -97,7 +97,12 @@ export default async function BrandLandingPage() {
                     {inr(p.priceMonthly)}<span className="text-sm font-normal text-slate-500">/month</span>
                   </p>
                   <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-600">
-                    {[`${lim(p.maxContacts)} contacts`, `${lim(p.maxMsgPerMonth)} messages / month`, `${lim(p.maxAgents)} team members`].map((t) => (
+                    {[
+                      `${lim(p.maxBusinesses)} ${p.maxBusinesses === 1 ? "business" : "businesses"}`,
+                      `${lim(p.maxContacts)} contacts`,
+                      `${lim(p.maxMsgPerMonth)} messages / month`,
+                      `${lim(p.maxAgents)} team members`,
+                    ].map((t) => (
                       <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600" /> {t}</li>
                     ))}
                   </ul>
