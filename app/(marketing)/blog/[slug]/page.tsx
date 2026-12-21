@@ -7,7 +7,8 @@ import { stagger } from "@/components/marketing/home/motion";
 import { ArticleCard } from "@/components/marketing/blog/ArticleCard";
 import { BlogCta } from "@/components/marketing/blog/BlogCta";
 import { Thumbnail } from "@/components/marketing/blog/Thumbnail";
-import { POSTS, getPost, getRelated } from "@/components/marketing/blog/posts";
+import { POSTS, getPost } from "@/components/marketing/blog/posts";
+import { loadBlog, relatedBlogPosts } from "@/lib/cms/blog";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -23,7 +24,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPost(slug);
+  const blog = await loadBlog();
+  const post = getPost(slug, blog.posts);
   if (!post) return { title: "Article not found — Waboxa" };
 
   return {
@@ -59,12 +61,13 @@ function initialsOf(name: string) {
 
 export default async function ArticlePage({ params }: Params) {
   const { slug } = await params;
-  const post = getPost(slug);
+  const blog = await loadBlog();
+  const post = blog.isActive ? getPost(slug, blog.posts) : undefined;
 
   // An unknown slug is a 404, not an empty article shell.
   if (!post) notFound();
 
-  const related = getRelated(slug);
+  const related = relatedBlogPosts(blog.posts, slug);
 
   return (
     <div className="bg-white">

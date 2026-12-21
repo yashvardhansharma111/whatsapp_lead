@@ -4,7 +4,7 @@ import { ArrowUpRight, type LucideIcon, Building2, FileText, LogIn, Sparkles, Te
 import { PageCta, PageHero, Section } from "@/components/marketing/PageShell";
 import { Stage } from "@/components/marketing/home/primitives";
 import { stagger } from "@/components/marketing/home/motion";
-import { listPosts } from "@/components/marketing/blog/posts";
+import { loadBlog } from "@/lib/cms/blog";
 import { INDUSTRIES } from "@/components/marketing/industries";
 
 export const metadata: Metadata = {
@@ -90,8 +90,8 @@ const GROUPS: Group[] = [
   },
 ];
 
-export default function SiteMapPage() {
-  const posts = listPosts();
+export default async function SiteMapPage() {
+  const posts = (await loadBlog()).posts;
 
   return (
     <div>

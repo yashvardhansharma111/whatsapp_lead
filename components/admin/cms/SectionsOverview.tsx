@@ -49,7 +49,7 @@ export function CmsSectionsOverview({ basePath = "/admin/cms" }: { basePath?: st
     <>
       <AdminPageHeader
         title="Website CMS"
-        description="Edit the public homepage section by section. Saved changes go live on the website immediately."
+        description="Edit the public homepage and the blog. Saved changes go live on the website immediately."
         action={
           <a
             href="/"
@@ -64,7 +64,7 @@ export function CmsSectionsOverview({ basePath = "/admin/cms" }: { basePath?: st
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-        <span className="font-semibold uppercase tracking-wider text-slate-400">Home page</span>
+        <span className="font-semibold uppercase tracking-wider text-slate-400">Home page and blog</span>
         <span className="inline-flex items-center gap-1.5">
           <MessageCircle className="h-3.5 w-3.5 text-emerald-500" />
           Contains WhatsApp chat or product content

@@ -18,7 +18,7 @@ import { PageCta, PageHero, Section } from "@/components/marketing/PageShell";
 import { Reveal, SectionHeading, Stage } from "@/components/marketing/home/primitives";
 import { stagger } from "@/components/marketing/home/motion";
 import { ArticleCard } from "@/components/marketing/blog/ArticleCard";
-import { listPosts } from "@/components/marketing/blog/posts";
+import { loadBlog } from "@/lib/cms/blog";
 
 export const metadata: Metadata = {
   title: "Resources — Waboxa",
@@ -121,8 +121,8 @@ const SUPPORT: { Icon: LucideIcon; title: string; body: string; href: string; ct
   },
 ];
 
-export default function ResourcesPage() {
-  const latest = listPosts().slice(0, 3);
+export default async function ResourcesPage() {
+  const latest = (await loadBlog()).posts.slice(0, 3);
 
   return (
     <div>

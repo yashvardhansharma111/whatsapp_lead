@@ -180,6 +180,7 @@ function toPayload(key: SectionKey, draft: Draft): SectionPayload {
 }
 
 function siteHref(key: SectionKey) {
+  if (key === "blog") return "/blog";
   const spec = CMS_SECTIONS[key];
   return "anchor" in spec && spec.anchor ? `/#${spec.anchor}` : "/";
 }

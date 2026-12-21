@@ -91,7 +91,7 @@ function Control({
       return (
         <textarea
           id={id}
-          rows={3}
+          rows={(field.max ?? 0) >= 2000 ? 16 : 3}
           value={String(value ?? "")}
           placeholder={field.placeholder}
           onChange={(event) => onChange(event.target.value)}

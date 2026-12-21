@@ -16,6 +16,7 @@
 // illustration of an unmanaged inbox, not statistics, and the copy reads that way.
 
 import { HOME_INDUSTRY_IDS } from "@/components/marketing/industries";
+import { articleBody, POSTS } from "@/components/marketing/blog/posts";
 import { PLANS } from "@/components/marketing/plans";
 import type { HomeDefaults } from "./sections";
 
@@ -515,6 +516,32 @@ export const HOME_DEFAULTS: HomeDefaults = {
         { platform: "facebook", href: "https://www.facebook.com/WAboxaofficial" },
         { platform: "pinterest", href: "https://in.pinterest.com/waboxaofficial/" },
       ],
+    },
+  },
+
+  blog: {
+    isActive: true,
+    content: {
+      eyebrow: "Insights & guides",
+      title: "Insights & guides for WhatsApp growth",
+      description:
+        "Practical writing on WhatsApp marketing, AI automation, lead qualification and CRM — plus the WhatsApp Business API details that decide whether any of it actually works.",
+      byline: "Written by the team building the product.",
+    },
+    items: {
+      post: POSTS.map((post) => ({
+        slug: post.slug,
+        title: post.title,
+        excerpt: post.excerpt,
+        category: post.category,
+        author: post.author,
+        role: post.role,
+        isoDate: post.isoDate,
+        readTime: post.readTime,
+        motif: post.motif,
+        intro: post.intro,
+        body: articleBody(post),
+      })),
     },
   },
 };

@@ -544,6 +544,79 @@ export const CMS_SECTIONS = {
       },
     ],
   },
+
+  blog: {
+    label: "Blog",
+    description: "The articles on /blog. Turn an article off to hide it. Saving publishes it on the site.",
+    fields: [
+      { key: "eyebrow", type: "text", label: "Listing label", max: 40 },
+      { key: "title", type: "text", label: "Listing heading", required: true, max: 110 },
+      { key: "description", type: "textarea", label: "Listing description", max: 400 },
+      { key: "byline", type: "text", label: "Byline", max: 120 },
+    ],
+    collections: [
+      {
+        kind: "post",
+        label: "Articles",
+        description: "Each article is one page at /blog/its-address.",
+        itemLabel: "article",
+        titleField: "title",
+        max: 40,
+        fields: [
+          { key: "title", type: "text", label: "Title", required: true, max: 140 },
+          {
+            key: "slug",
+            type: "text",
+            label: "Address",
+            required: true,
+            max: 80,
+            hint: "The page is /blog/this-address. Use lowercase letters, numbers and hyphens.",
+          },
+          { key: "excerpt", type: "textarea", label: "Short summary", required: true, max: 400, hint: "Shown on the blog list and in search." },
+          {
+            key: "category",
+            type: "select",
+            label: "Category",
+            options: [
+              { value: "Guides", label: "Guides" },
+              { value: "WhatsApp Marketing", label: "WhatsApp Marketing" },
+              { value: "AI", label: "AI" },
+              { value: "Automation", label: "Automation" },
+              { value: "CRM", label: "CRM" },
+              { value: "Sales", label: "Sales" },
+              { value: "Product", label: "Product" },
+            ],
+          },
+          { key: "author", type: "text", label: "Author", required: true, max: 60 },
+          { key: "role", type: "text", label: "Author role", max: 80 },
+          { key: "isoDate", type: "text", label: "Date", required: true, max: 10, placeholder: "2026-06-17", hint: "Year-month-day, such as 2026-06-17." },
+          { key: "readTime", type: "text", label: "Read time", max: 24, placeholder: "8 min read" },
+          {
+            key: "motif",
+            type: "select",
+            label: "Cover",
+            options: [
+              { value: "chat", label: "Chat" },
+              { value: "score", label: "Score" },
+              { value: "flow", label: "Flow" },
+              { value: "pipeline", label: "Pipeline" },
+              { value: "chart", label: "Chart" },
+              { value: "doc", label: "Document" },
+            ],
+          },
+          { key: "intro", type: "textarea", label: "Opening paragraph", required: true, max: 1500 },
+          {
+            key: "body",
+            type: "textarea",
+            label: "Article",
+            required: true,
+            max: 30000,
+            hint: "Start each section with a line like ## Heading. Separate paragraphs with a blank line. Start a bullet with - .",
+          },
+        ],
+      },
+    ],
+  },
 } as const satisfies Record<string, SectionSpec>;
 
 // ─── Derived types ────────────────────────────────────────────────────────────

@@ -629,13 +629,94 @@ export const POSTS: Post[] = [
   },
 ];
 
-/** Newest first. The listing and the related rail both want the same order. */
-export function listPosts(): Post[] {
-  return [...POSTS].sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+/** The article text, in the shape the CMS editor stores and an admin can edit. */
+export function articleBody(post: Post): string {
+  return post.sections
+    .map((section) => {
+      const paragraphs = section.body.join("\n\n");
+      const list = section.list?.map((item) => `- ${item}`).join("\n") ?? "";
+      return [`## ${section.heading}`, paragraphs, list].filter(Boolean).join("\n\n");
+    })
+    .join("\n\n");
 }
 
-export function getPost(slug: string): Post | undefined {
-  return POSTS.find((post) => post.slug === slug);
+const MOTIFS = new Set<PostMotif>(["chat", "score", "flow", "pipeline", "chart", "doc"]);
+const CATEGORY_SET = new Set<PostCategory>(CATEGORIES);
+
+/** Turn the CMS article text back into the sections the article page renders. */
+export function parseArticleBody(body: string): PostSection[] {
+  const text = body.replace(/\r\n/g, "\n").trim();
+  if (!text) return [];
+  return text.split(/\n(?=## )/).flatMap((chunk) => {
+    const lines = chunk.split("\n");
+    const headed = lines[0].startsWith("## ");
+    const heading = headed ? lines[0].slice(3).trim() : "";
+    const rest = (headed ? lines.slice(1) : lines).join("\n").trim();
+    const paragraphs: string[] = [];
+    const list: string[] = [];
+    for (const block of rest.split(/\n\s*\n/)) {
+      const blockLines = block.split("\n").map((line) => line.trim()).filter(Boolean);
+      if (blockLines.length > 0 && blockLines.every((line) => line.startsWith("- "))) {
+        list.push(...blockLines.map((line) => line.slice(2).trim()).filter(Boolean));
+      } else if (blockLines.length > 0) {
+        paragraphs.push(blockLines.join(" "));
+      }
+    }
+    if (!heading && paragraphs.length === 0 && list.length === 0) return [];
+    return [{ heading: heading || "Article", body: paragraphs.length ? paragraphs : [], ...(list.length ? { list } : {}) }];
+  });
+}
+
+export function postSlug(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+}
+
+export function formatPostDate(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** One saved CMS article, or null when it has no usable address or category. */
+export function postFromCms(data: {
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  author: string;
+  role: string;
+  isoDate: string;
+  readTime: string;
+  motif: string;
+  intro: string;
+  body: string;
+}): Post | null {
+  const slug = postSlug(data.slug);
+  if (!slug || !CATEGORY_SET.has(data.category as PostCategory)) return null;
+  const motif = MOTIFS.has(data.motif as PostMotif) ? (data.motif as PostMotif) : "doc";
+  return {
+    slug,
+    title: data.title,
+    excerpt: data.excerpt,
+    category: data.category as PostCategory,
+    author: data.author,
+    role: data.role,
+    isoDate: data.isoDate,
+    date: formatPostDate(data.isoDate),
+    readTime: data.readTime || "5 min read",
+    motif,
+    intro: data.intro,
+    sections: parseArticleBody(data.body),
+  };
+}
+
+/** Newest first. The listing and the related rail both want the same order. */
+export function listPosts(posts: Post[] = POSTS): Post[] {
+  return [...posts].sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+}
+
+export function getPost(slug: string, posts: Post[] = POSTS): Post | undefined {
+  return posts.find((post) => post.slug === slug);
 }
 
 /**
@@ -644,11 +725,11 @@ export function getPost(slug: string): Post | undefined {
  * Same category first, then whatever is newest, so a short category still fills the
  * rail rather than rendering one lonely card.
  */
-export function getRelated(slug: string, limit = 3): Post[] {
-  const current = getPost(slug);
-  if (!current) return listPosts().slice(0, limit);
+export function getRelated(slug: string, limit = 3, posts: Post[] = POSTS): Post[] {
+  const current = getPost(slug, posts);
+  if (!current) return listPosts(posts).slice(0, limit);
 
-  const others = listPosts().filter((post) => post.slug !== slug);
+  const others = listPosts(posts).filter((post) => post.slug !== slug);
   const sameCategory = others.filter((post) => post.category === current.category);
   const rest = others.filter((post) => post.category !== current.category);
 
@@ -659,6 +740,6 @@ export function getRelated(slug: string, limit = 3): Post[] {
 export function categoryCounts(): { category: PostCategory; count: number }[] {
   return CATEGORIES.map((category) => ({
     category,
-    count: POSTS.filter((post) => post.category === category).length,
+    count: listPosts().filter((post) => post.category === category).length,
   }));
 }

@@ -20,7 +20,7 @@ import { PageCta, PageHero, Section } from "@/components/marketing/PageShell";
 import { Reveal, SectionHeading, Stage } from "@/components/marketing/home/primitives";
 import { stagger } from "@/components/marketing/home/motion";
 import { ArticleCard } from "@/components/marketing/blog/ArticleCard";
-import { listPosts } from "@/components/marketing/blog/posts";
+import { loadBlog } from "@/lib/cms/blog";
 
 export const metadata: Metadata = {
   title: "Documentation — Waboxa",
@@ -183,8 +183,8 @@ const HELP: { Icon: LucideIcon; title: string; body: string; href: string; cta: 
   },
 ];
 
-export default function DocumentationPage() {
-  const guides = listPosts().slice(0, 3);
+export default async function DocumentationPage() {
+  const guides = (await loadBlog()).posts.slice(0, 3);
 
   return (
     <div>
