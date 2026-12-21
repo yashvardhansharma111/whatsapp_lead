@@ -6,6 +6,8 @@ import { PageCta, PageHero, Section } from "@/components/marketing/PageShell";
 import { Stage } from "@/components/marketing/home/primitives";
 import { stagger } from "@/components/marketing/home/motion";
 import { ACCENT_STYLE, INDUSTRIES } from "@/components/marketing/industries";
+import { parseArticleBody } from "@/components/marketing/blog/posts";
+import { loadPage } from "@/lib/cms/loadPage";
 
 export const metadata: Metadata = {
   title: "Industries — Waboxa",
@@ -37,13 +39,21 @@ const SHARED = [
   { Icon: Workflow, title: "A pipeline that updates itself", body: "Stage, owner and history, with no data entry." },
 ];
 
-export default function IndustriesPage() {
+export default async function IndustriesPage() {
+  const doc = await loadPage("industries");
+  const sharedBlock = parseArticleBody(doc?.body ?? "").find((block) => block.list?.length);
+  const shared = sharedBlock?.list?.length
+    ? sharedBlock.list.map((line, index) => {
+        const [title, body] = line.split(" — ");
+        return { Icon: SHARED[index]?.Icon ?? Bot, title: title.trim(), body: (body ?? "").trim() };
+      })
+    : SHARED;
   return (
     <div>
       <PageHero
-        eyebrow="Industries"
-        title="Built for the way your industry sells"
-        description="Every sector loses leads on WhatsApp in its own way. Pick yours to see the automation that fixes it."
+        eyebrow={doc?.eyebrow || "Industries"}
+        title={doc?.title || "Built for the way your industry sells"}
+        description={doc?.description || "Every sector loses leads on WhatsApp in its own way. Pick yours to see the automation that fixes it."}
         primaryCta={{ label: "Start Free Trial", href: "/register" }}
         secondaryCta={{ label: "Talk to Sales", href: "/contact" }}
       />
@@ -99,7 +109,7 @@ export default function IndustriesPage() {
       {/* ── What every page has in common ────────────────────────────────── */}
       <Section tone="plain" className="py-10 sm:py-12">
         <Stage className="grid gap-3 sm:grid-cols-3">
-          {SHARED.map((item, i) => (
+          {shared.map((item, i) => (
             <div
               key={item.title}
               style={stagger(i, 70)}

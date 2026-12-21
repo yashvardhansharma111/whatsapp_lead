@@ -18,6 +18,7 @@
 import { HOME_INDUSTRY_IDS } from "@/components/marketing/industries";
 import { articleBody, POSTS } from "@/components/marketing/blog/posts";
 import { PLANS } from "@/components/marketing/plans";
+import { PUBLIC_PAGES } from "./publicPages";
 import type { HomeDefaults } from "./sections";
 
 export const HOME_DEFAULTS: HomeDefaults = {
@@ -377,9 +378,39 @@ export const HOME_DEFAULTS: HomeDefaults = {
         ctaHref: plan.id === "ENTERPRISE" ? "/contact" : `/register?plan=${plan.id}`,
         isPopular: plan.isPopular,
       })),
-      // Empty by default: a table of invented numbers is worse than no table, and the
-      // page falls back to its built-in rows until these are filled in.
-      compareRow: [],
+      question: [
+        { question: "Do I need a credit card to start the free trial?", answer: "No. Every plan comes with a 14-day free trial and you can sign up with just your email. We only ask for payment details when you decide to continue after the trial ends." },
+        { question: "What exactly counts as a message?", answer: "Every message sent or received through your connected WhatsApp Business number counts once against your monthly limit. AI auto-replies count as outbound messages. Internal notes between your agents are always free." },
+        { question: "Can I change my plan later?", answer: "Yes. You can upgrade, downgrade or cancel at any time from the billing section of your dashboard. Upgrades apply immediately and we prorate the difference; downgrades take effect at the start of your next billing cycle." },
+        { question: "How does annual billing save me 20%?", answer: "When you choose annual billing you pay for twelve months upfront at a 20% discount on the monthly price. For example, the Growth plan drops from ₹2,999 to ₹2,399 per month, billed once a year." },
+        { question: "Do I need my own WhatsApp Business API account?", answer: "You need a WhatsApp Business number, and we help you connect it to the official Meta Cloud API during onboarding. It usually takes under five minutes and there is no coding involved. WhatsApp's own conversation charges are billed by Meta separately." },
+        { question: "What happens to my data if I cancel?", answer: "Your workspace stays accessible in read-only mode for 30 days after cancellation, so you can export contacts, conversations and leads as CSV. After 30 days we permanently delete your data from our systems." },
+      ],
+      compareRow: [
+        { group: "Limits", feature: "Contacts", hint: "", v1: "1,000", v2: "10,000", v3: "Unlimited", v4: "" },
+        { group: "Limits", feature: "Messages per month", hint: "", v1: "5,000", v2: "50,000", v3: "Unlimited", v4: "" },
+        { group: "Limits", feature: "Agent seats", hint: "", v1: "3", v2: "10", v3: "Unlimited", v4: "" },
+        { group: "Limits", feature: "WhatsApp numbers", hint: "", v1: "1", v2: "3", v3: "Unlimited", v4: "" },
+        { group: "Core CRM", feature: "Shared WhatsApp inbox", hint: "", v1: "yes", v2: "yes", v3: "yes", v4: "" },
+        { group: "Core CRM", feature: "Contact management", hint: "", v1: "yes", v2: "yes", v3: "yes", v4: "" },
+        { group: "Core CRM", feature: "Lead pipeline (Kanban)", hint: "", v1: "yes", v2: "yes", v3: "yes", v4: "" },
+        { group: "Core CRM", feature: "Internal notes & assignment", hint: "", v1: "yes", v2: "yes", v3: "yes", v4: "" },
+        { group: "Core CRM", feature: "Support tickets", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "AI & Automation", feature: "AI auto-reply", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "AI & Automation", feature: "AI lead qualification (BANT)", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "AI & Automation", feature: "AI conversation summary", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "AI & Automation", feature: "Knowledge base (RAG)", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "AI & Automation", feature: "Chatbot flow builder", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "Growth tools", feature: "Bulk campaigns", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "Growth tools", feature: "Message templates", hint: "", v1: "yes", v2: "yes", v3: "yes", v4: "" },
+        { group: "Growth tools", feature: "Analytics dashboard", hint: "", v1: "Basic", v2: "Advanced", v3: "Custom", v4: "" },
+        { group: "Growth tools", feature: "API access", hint: "", v1: "no", v2: "no", v3: "yes", v4: "" },
+        { group: "Growth tools", feature: "White label & custom domain", hint: "", v1: "no", v2: "no", v3: "yes", v4: "" },
+        { group: "Support", feature: "Support channel", hint: "", v1: "Email", v2: "Priority email + chat", v3: "24×7 dedicated", v4: "" },
+        { group: "Support", feature: "Onboarding assistance", hint: "", v1: "no", v2: "yes", v3: "yes", v4: "" },
+        { group: "Support", feature: "Dedicated account manager", hint: "", v1: "no", v2: "no", v3: "yes", v4: "" },
+        { group: "Support", feature: "Uptime SLA", hint: "", v1: "no", v2: "no", v3: "99.9%", v4: "" },
+      ],
     },
   },
 
@@ -542,6 +573,14 @@ export const HOME_DEFAULTS: HomeDefaults = {
         intro: post.intro,
         body: articleBody(post),
       })),
+    },
+  },
+
+  pages: {
+    isActive: true,
+    content: { intro: "These are the public pages besides the homepage. Saving publishes the copy on the site." },
+    items: {
+      doc: PUBLIC_PAGES.map((doc) => ({ ...doc })),
     },
   },
 };

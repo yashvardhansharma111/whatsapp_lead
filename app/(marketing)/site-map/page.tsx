@@ -5,6 +5,7 @@ import { PageCta, PageHero, Section } from "@/components/marketing/PageShell";
 import { Stage } from "@/components/marketing/home/primitives";
 import { stagger } from "@/components/marketing/home/motion";
 import { loadBlog } from "@/lib/cms/blog";
+import { loadPage } from "@/lib/cms/loadPage";
 import { INDUSTRIES } from "@/components/marketing/industries";
 
 export const metadata: Metadata = {
@@ -91,14 +92,14 @@ const GROUPS: Group[] = [
 ];
 
 export default async function SiteMapPage() {
-  const posts = (await loadBlog()).posts;
+  const [posts, doc] = await Promise.all([loadBlog().then((blog) => blog.posts), loadPage("site-map")]);
 
   return (
     <div>
       <PageHero
-        eyebrow="Site map"
-        title="Every page on this site, in one list"
-        description="Five groups of pages, plus every industry page and every article. If something is published, it is linked from here."
+        eyebrow={doc?.eyebrow || "Site map"}
+        title={doc?.title || "Every page on this site, in one list"}
+        description={doc?.description || "Five groups of pages, plus every industry page and every article. If something is published, it is linked from here."}
         primaryCta={{ label: "Back to home", href: "/" }}
         secondaryCta={{ label: "Contact us", href: "/contact" }}
       />

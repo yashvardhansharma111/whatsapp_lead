@@ -426,6 +426,18 @@ export const CMS_SECTIONS = {
         ],
       },
       {
+        kind: "question",
+        label: "Pricing questions",
+        description: "The questions under the comparison table on /pricing.",
+        itemLabel: "question",
+        titleField: "question",
+        max: 12,
+        fields: [
+          { key: "question", type: "text", label: "Question", required: true, max: 160 },
+          { key: "answer", type: "textarea", label: "Answer", required: true, max: 800 },
+        ],
+      },
+      {
         kind: "compareRow",
         label: "Comparison table",
         description:
@@ -540,6 +552,57 @@ export const CMS_SECTIONS = {
         fields: [
           { key: "platform", type: "select", label: "Platform", options: SOCIAL_PLATFORMS },
           { key: "href", type: "url", label: "Profile URL", required: true },
+        ],
+      },
+    ],
+  },
+
+  pages: {
+    label: "Other pages",
+    description: "Every public page that is not the homepage: about, legal, careers, solutions and the rest. Turn a page off to hide it.",
+    fields: [
+      { key: "intro", type: "text", label: "Editor note", max: 180, hint: "Shown only here, not on the site." },
+    ],
+    collections: [
+      {
+        kind: "doc",
+        label: "Pages",
+        description: "Legal pages keep their contents list. Other pages render as a heading, then each ## section.",
+        itemLabel: "page",
+        titleField: "title",
+        max: 40,
+        fields: [
+          {
+            key: "slug",
+            type: "text",
+            label: "Address",
+            required: true,
+            max: 80,
+            hint: "The public path without the first slash, such as about or privacy-policy.",
+          },
+          {
+            key: "layout",
+            type: "select",
+            label: "Layout",
+            options: [
+              { value: "article", label: "Article" },
+              { value: "legal", label: "Legal" },
+            ],
+          },
+          { key: "eyebrow", type: "text", label: "Label", max: 40 },
+          { key: "title", type: "text", label: "Heading", required: true, max: 140 },
+          { key: "description", type: "textarea", label: "Description", required: true, max: 500 },
+          { key: "lastUpdated", type: "text", label: "Last updated", max: 40, hint: "Legal pages only. Example: 1 July 2026." },
+          { key: "intro", type: "textarea", label: "Opening paragraph", max: 800 },
+          {
+            key: "body",
+            type: "textarea",
+            label: "Page",
+            required: true,
+            max: 30000,
+            hint: "Start each section with a line like ## Heading. Separate paragraphs with a blank line. Start a bullet with - . A heading named Numbers uses bullets like 500+ — Businesses. A heading named Team uses bullets like Name — Role — Bio.",
+          },
+          { key: "note", type: "textarea", label: "Closing note", max: 600, hint: "Optional line under the page. Email addresses become links." },
         ],
       },
     ],

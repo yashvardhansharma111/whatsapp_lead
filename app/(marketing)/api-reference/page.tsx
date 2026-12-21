@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadPage } from "@/lib/cms/loadPage";
 import type { Metadata } from "next";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -318,13 +319,14 @@ function MethodChip({ method }: { method: Method }) {
   );
 }
 
-export default function ApiReferencePage() {
+export default async function ApiReferencePage() {
+  const doc = await loadPage("api-reference");
   return (
     <div>
       <PageHero
-        eyebrow="API Reference"
-        title="Every endpoint, in one page"
-        description="Eight resource groups covering messages, conversations, contacts, leads, campaigns, tickets, the knowledge base and analytics. Authentication and webhooks are covered in the docs."
+        eyebrow={doc?.eyebrow || "API Reference"}
+        title={doc?.title || "Every endpoint, in one page"}
+        description={doc?.description || "Eight resource groups covering messages, conversations, contacts, leads, campaigns, tickets, the knowledge base and analytics. Authentication and webhooks are covered in the docs."}
         primaryCta={{ label: "Read the docs", href: "/api-docs" }}
         secondaryCta={{ label: "Generate your key", href: "/login" }}
       >

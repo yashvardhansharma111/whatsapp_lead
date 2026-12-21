@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
 import ContactForm from "@/components/marketing/ContactForm";
+import { parseArticleBody } from "@/components/marketing/blog/posts";
+import { loadPage } from "@/lib/cms/loadPage";
 
 export const metadata: Metadata = {
   title: "Contact Us — Waboxa",
@@ -48,7 +50,33 @@ const OFFICES = [
   },
 ];
 
-export default function ContactPage() {
+const ICONS: Record<string, LucideIcon> = { email: Mail, call: Phone, support: Clock };
+
+function iconFor(label: string): LucideIcon {
+  const key = label.toLowerCase();
+  if (key.includes("mail") || key.includes("email")) return ICONS.email;
+  if (key.includes("call") || key.includes("phone")) return ICONS.call;
+  return ICONS.support;
+}
+
+export default async function ContactPage() {
+  const doc = await loadPage("contact");
+  const sections = parseArticleBody(doc?.body ?? "");
+  const channelLines = sections.find((block) => block.heading === "Channels")?.list ?? [];
+  const officeLines = sections.find((block) => block.heading === "Offices")?.list ?? [];
+  const details = channelLines.length
+    ? channelLines.map((line) => {
+        const [label, value, href] = line.split(" — ").map((part) => part.trim());
+        return { Icon: iconFor(label ?? ""), label: label ?? "", value: value ?? "", href: href || null };
+      })
+    : CONTACT_DETAILS;
+  const offices = officeLines.length
+    ? officeLines.map((line) => {
+        const [label, ...rest] = line.split(" — ");
+        return { label: label.trim(), value: rest.join(" — ").trim() };
+      })
+    : OFFICES;
+
   return (
     <div>
       {/* Hero */}
@@ -59,11 +87,10 @@ export default function ContactPage() {
         />
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
-            Let&apos;s talk
+            {doc?.title || "Let's talk"}
           </h1>
           <p className="mt-6 text-base text-gray-600 sm:text-lg">
-            Book a demo, ask a pricing question, or get help connecting your WhatsApp number. A real
-            person replies within one business day.
+            {doc?.description || "Book a demo, ask a pricing question, or get help connecting your WhatsApp number. A real person replies within one business day."}
           </p>
         </div>
       </section>
@@ -79,7 +106,7 @@ export default function ContactPage() {
             </p>
 
             <ul className="mt-8 space-y-6">
-              {CONTACT_DETAILS.map(({ Icon, label, value, href }) => (
+              {details.map(({ Icon, label, value, href }) => (
                 <li key={label} className="flex gap-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 ring-1 ring-inset ring-emerald-600/15">
                     <Icon className="h-5 w-5 text-emerald-600" />
@@ -110,7 +137,7 @@ export default function ContactPage() {
                 Our Offices
               </h3>
               <ul className="mt-4 space-y-4">
-                {OFFICES.map(({ label, value }) => (
+                {offices.map(({ label, value }) => (
                   <li key={label} className="rounded-xl border border-gray-100 bg-gray-50/60 px-4 py-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{label}</p>
                     <p className="mt-1 text-sm leading-relaxed text-gray-600">{value}</p>

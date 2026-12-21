@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadPage } from "@/lib/cms/loadPage";
 import type { Metadata } from "next";
 import {
   ArrowRight,
@@ -165,13 +166,14 @@ function Snippet({ label, language, code }: { label: string; language: string; c
   );
 }
 
-export default function ApiDocsPage() {
+export default async function ApiDocsPage() {
+  const doc = await loadPage("api-docs");
   return (
     <div>
       <PageHero
-        eyebrow="Waboxa API"
-        title="Build WhatsApp into whatever you already run"
-        description="A REST API over the same workspace your team uses: send messages, sync contacts and leads, read analytics, and receive every event as a signed webhook."
+        eyebrow={doc?.eyebrow || "Waboxa API"}
+        title={doc?.title || "Build WhatsApp into whatever you already run"}
+        description={doc?.description || "A REST API over the same workspace your team uses: send messages, sync contacts and leads, read analytics, and receive every event as a signed webhook."}
         primaryCta={{ label: "Browse the reference", href: "/api-reference" }}
         secondaryCta={{ label: "Generate your key", href: "/login" }}
       >

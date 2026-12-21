@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { parseArticleBody } from "@/components/marketing/blog/posts";
+import { loadPage } from "@/lib/cms/loadPage";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -304,7 +306,21 @@ const FEATURES = [
   },
 ];
 
-export default function FeaturesPage() {
+export default async function FeaturesPage() {
+  const doc = await loadPage("features");
+  const sections = parseArticleBody(doc?.body ?? "");
+  const features = FEATURES.map((feature, index) => {
+    const block = sections[index];
+    if (!block) return feature;
+    return {
+      ...feature,
+      eyebrow: block.heading || feature.eyebrow,
+      title: block.body[0] || feature.title,
+      description: block.body[1] || feature.description,
+      points: block.list?.length ? block.list : feature.points,
+    };
+  });
+
   return (
     <div>
       {/* Hero. The wash and the single radial glow are the same treatment every
@@ -317,11 +333,10 @@ export default function FeaturesPage() {
         />
         <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
-            Everything you need to close more deals on WhatsApp
+            {doc?.title || "Everything you need to close more deals on WhatsApp"}
           </h1>
           <p className="mt-6 text-base text-gray-600 sm:text-lg">
-            Six modules that work together — a shared inbox, an AI that replies, a pipeline that
-            scores leads, campaigns, analytics and a knowledge base. One platform, one price.
+            {doc?.description || "Six modules that work together — a shared inbox, an AI that replies, a pipeline that scores leads, campaigns, analytics and a knowledge base. One platform, one price."}
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
             <Link
@@ -342,7 +357,7 @@ export default function FeaturesPage() {
       </section>
 
       {/* Deep-dives — layout alternates on lg and up */}
-      {FEATURES.map(({ Icon, eyebrow, title, description, points, Mockup }, index) => {
+      {features.map(({ Icon, eyebrow, title, description, points, Mockup }, index) => {
         const isReversed = index % 2 === 1;
         // Slug from the eyebrow, so the marketing nav can deep-link to a single
         // feature: "AI Auto-Reply" → /features#ai-auto-reply. Nothing else on the

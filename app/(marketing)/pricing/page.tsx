@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Check, Minus } from "lucide-react";
 import PricingPlans from "@/components/marketing/PricingPlans";
-import FaqAccordion, { type FaqItem } from "@/components/marketing/FaqAccordion";
+import FaqAccordion from "@/components/marketing/FaqAccordion";
 import { getSection } from "@/lib/cms/content";
 import { businessLimitLabel, loadPublicPlanFacts } from "@/lib/billing/publicPlans";
 import { cn } from "@/lib/utils";
@@ -79,39 +79,6 @@ const COMPARISON_GROUPS: { group: string; rows: ComparisonRow[] }[] = [
       { feature: "Dedicated account manager", starter: false, growth: false, enterprise: true },
       { feature: "Uptime SLA", starter: false, growth: false, enterprise: "99.9%" },
     ],
-  },
-];
-
-const FAQS: FaqItem[] = [
-  {
-    question: "Do I need a credit card to start the free trial?",
-    answer:
-      "No. Every plan comes with a 14-day free trial and you can sign up with just your email. We only ask for payment details when you decide to continue after the trial ends.",
-  },
-  {
-    question: "What exactly counts as a message?",
-    answer:
-      "Every message sent or received through your connected WhatsApp Business number counts once against your monthly limit. AI auto-replies count as outbound messages. Internal notes between your agents are always free.",
-  },
-  {
-    question: "Can I change my plan later?",
-    answer:
-      "Yes. You can upgrade, downgrade or cancel at any time from the billing section of your dashboard. Upgrades apply immediately and we prorate the difference; downgrades take effect at the start of your next billing cycle.",
-  },
-  {
-    question: "How does annual billing save me 20%?",
-    answer:
-      "When you choose annual billing you pay for twelve months upfront at a 20% discount on the monthly price. For example, the Growth plan drops from ₹2,999 to ₹2,399 per month, billed once a year.",
-  },
-  {
-    question: "Do I need my own WhatsApp Business API account?",
-    answer:
-      "You need a WhatsApp Business number, and we help you connect it to the official Meta Cloud API during onboarding. It usually takes under five minutes and there is no coding involved. WhatsApp's own conversation charges are billed by Meta separately.",
-  },
-  {
-    question: "What happens to my data if I cancel?",
-    answer:
-      "Your workspace stays accessible in read-only mode for 30 days after cancellation, so you can export contacts, conversations and leads as CSV. After 30 days we permanently delete your data from our systems.",
   },
 ];
 
@@ -308,7 +275,7 @@ export default async function PricingPage() {
           </div>
 
           <div className="mt-12">
-            <FaqAccordion items={FAQS} />
+            <FaqAccordion items={pricing.items.question ?? []} />
           </div>
         </div>
       </section>
