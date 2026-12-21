@@ -35,6 +35,34 @@ import { TemplateComposer } from "./TemplateComposer";
 import { InteractiveComposer } from "./InteractiveComposer";
 import { MessageBubble } from "./message/MessageBubble";
 import { CallButton } from "./CallButton";
+
+/** A reaction row is a customer's emoji on some other message, not a message of its own. */
+function reactionOn(message: InboxMessage): { emoji: string; targetWaId: string } | null {
+  const meta = message.metadata;
+  if (!meta || typeof meta !== "object") return null;
+  const type = (meta as { type?: unknown }).type;
+  const reaction = (meta as { reaction?: { emoji?: unknown; message_id?: unknown } }).reaction;
+  if (type !== "reaction" || typeof reaction?.message_id !== "string") return null;
+  return {
+    emoji: typeof reaction.emoji === "string" ? reaction.emoji.trim() : "",
+    targetWaId: reaction.message_id,
+  };
+}
+
+function reactionsFor(message: InboxMessage, timeline: InboxMessage[]): string[] {
+  const own = message.metadata && typeof message.metadata === "object"
+    ? (message.metadata as { reactions?: { emoji?: unknown }[] }).reactions
+    : undefined;
+  const stored = Array.isArray(own)
+    ? own.flatMap((r) => (typeof r?.emoji === "string" && r.emoji.trim() ? [r.emoji.trim()] : []))
+    : [];
+  if (!message.waMessageId) return stored;
+  const fromRows = timeline.flatMap((m) => {
+    const r = reactionOn(m);
+    return r?.emoji && r.targetWaId === message.waMessageId ? [r.emoji] : [];
+  });
+  return [...stored, ...fromRows];
+}
 import { useAttachmentComposer } from "./useAttachmentComposer";
 import { useCallControls } from "@/components/calls/CallProvider";
 
@@ -448,6 +476,16 @@ export function ChatWindow({
         ) : (
           <ul className="space-y-1.5">
             {timeline.map((message, i) => {
+              const reacted = reactionOn(message);
+              if (reacted) {
+                const targetHere = timeline.some((m) => m.waMessageId === reacted.targetWaId);
+                if (!reacted.emoji || targetHere) return null;
+                return (
+                  <li key={message.id} className="py-1 text-center text-[11px] text-slate-500">
+                    Reacted {reacted.emoji} to an earlier message
+                  </li>
+                );
+              }
               const prev = timeline[i - 1];
               const showDay = !prev || dayLabel(prev.createdAt) !== dayLabel(message.createdAt);
               const quotedMessage = message.replyToId
@@ -465,6 +503,7 @@ export function ChatWindow({
                   <MessageBubble
                     message={message}
                     quotedMessage={quotedMessage}
+                    reactions={reactionsFor(message, timeline)}
                     onReply={conversation.contact?.optedOut ? undefined : () => setReplyTo(message)}
                   />
                 </li>

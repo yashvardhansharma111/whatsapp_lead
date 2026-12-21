@@ -22,10 +22,13 @@ export function MessageBubble({
   message,
   quotedMessage,
   onReply,
+  reactions = [],
 }: {
   message: InboxMessage;
   quotedMessage?: InboxMessage | null;
   onReply?: () => void;
+  /** Emojis customers left on this message. Drawn on the bubble, not as their own message. */
+  reactions?: string[];
 }) {
   const outbound = message.direction === "OUTBOUND";
 
@@ -67,8 +70,9 @@ export function MessageBubble({
   );
 
   return (
-    <div className={cn("group flex items-end gap-1", outbound ? "justify-end" : "justify-start")}>
+    <div className={cn("group flex items-end gap-1", outbound ? "justify-end" : "justify-start", reactions.length > 0 && "mb-2")}>
       {!outbound && replyBtn}
+      <div className="relative max-w-[85%] sm:max-w-[65%]">
       <div
         style={outbound ? WA_OUT : WA_IN}
         className={cn(
@@ -77,7 +81,7 @@ export function MessageBubble({
           // them here: `MessageBody` and its media chips used to carry seventeen
           // `outbound ? white : slate` decisions, each of which had to be found and
           // changed by hand to move off white-on-emerald.
-          "relative min-w-0 max-w-[85%] rounded-lg px-2 py-1.5 text-[color:var(--wa-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] sm:max-w-[65%]",
+          "relative min-w-0 max-w-full rounded-lg px-2 py-1.5 text-[color:var(--wa-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]",
           outbound ? "rounded-tr-none" : "rounded-tl-none",
         )}
       >
@@ -126,6 +130,17 @@ export function MessageBubble({
           </span>
         </div>
         {outbound && <FailureReason message={message} />}
+      </div>
+      {reactions.length > 0 && (
+        <span
+          className={cn(
+            "absolute -bottom-2.5 z-10 rounded-full bg-white px-1.5 py-0.5 text-sm leading-none shadow-sm ring-1 ring-slate-200",
+            outbound ? "left-1" : "right-1",
+          )}
+        >
+          {[...new Set(reactions)].join("")}
+        </span>
+      )}
       </div>
       {outbound && replyBtn}
     </div>

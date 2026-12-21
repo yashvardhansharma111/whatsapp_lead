@@ -65,6 +65,7 @@ export interface InboxMessage {
   isNote?: boolean | null;
   isAiGenerated?: boolean | null;
   replyToId?: string | null;
+  waMessageId?: string | null;
   createdAt?: string | Date | null;
   sentBy?: InboxAgent | null;
 }
@@ -257,6 +258,14 @@ export function ConversationList({
   );
 }
 
+/** Older rows stored a reaction as "🙏 Reaction", which read like a message they sent. */
+function reactionPreview(preview: string | null | undefined): string {
+  const text = preview?.trim() || "No messages yet";
+  const reacted = text.match(/^(\S{1,12}) Reaction$/);
+  if (reacted && !/[a-z0-9]/i.test(reacted[1])) return `Reacted ${reacted[1]}`;
+  return text;
+}
+
 function ConversationRow({
   conversation,
   selected,
@@ -269,7 +278,7 @@ function ConversationRow({
   const name = contactName(conversation);
   const unread = conversation.unreadCount ?? 0;
   const labels = conversation.labels ?? [];
-  const preview = conversation.lastMessagePreview?.trim() || "No messages yet";
+  const preview = reactionPreview(conversation.lastMessagePreview);
 
   return (
     <li>
