@@ -120,7 +120,7 @@ export function KanbanBoard({
       {/* Phones swipe one column at a time (snap); drag-and-drop is mouse-only, so touch users
           move stages from the lead drawer instead. */}
       <div className="scrollbar-slim flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-4 md:snap-none">
-        {stages.map(({ id: stageId, name, accent, dot }) => {
+        {stages.filter(Boolean).map(({ id: stageId, name, accent, dot }) => {
           const items = board[stageId] ?? [];
           const total = items.reduce((sum, l) => sum + (l.value ?? 0), 0);
           const isOver = dragOver === stageId;

@@ -12,7 +12,7 @@ import {
   type StageDraft,
   type StageOutcome,
 } from "@/hooks/useLeadStages";
-import { cn, STAGE_COLORS, STAGE_COLOR_KEYS, type StageColor } from "@/lib/utils";
+import { cn, STAGE_COLORS, STAGE_COLOR_KEYS, stageColorClasses, type StageColor } from "@/lib/utils";
 
 const OUTCOME_LABEL: Record<StageOutcome, string> = {
   OPEN: "Open",
@@ -212,7 +212,7 @@ function StageManager({
 
               <span
                 aria-hidden
-                className={cn("h-2.5 w-2.5 shrink-0 rounded-full", STAGE_COLORS[stage.color].dot)}
+                className={cn("h-2.5 w-2.5 shrink-0 rounded-full", stageColorClasses(stage.color).dot)}
               />
 
               <div className="min-w-0 flex-1">
@@ -314,7 +314,7 @@ function StageManager({
                       editing.color === c ? "ring-2 ring-emerald-500" : "hover:ring-slate-300",
                     )}
                   >
-                    <span className={cn("h-4 w-4 rounded-full", STAGE_COLORS[c].dot)} />
+                    <span className={cn("h-4 w-4 rounded-full", stageColorClasses(c).dot)} />
                   </button>
                 ))}
               </div>
