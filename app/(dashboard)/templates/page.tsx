@@ -161,7 +161,7 @@ export default function TemplatesPage() {
       <Badge className={STATUS_STYLE[t.status] ?? STATUS_STYLE.DRAFT}>
         {STATUS_LABEL[t.status] ?? t.status}
       </Badge>
-      {t.rejectionReason && (
+      {t.rejectionReason && (t.status === "REJECTED" || !t.waTemplateId) && (
         <button
           onClick={() => setRejection(t)}
           className="text-rose-500 hover:text-rose-700"
