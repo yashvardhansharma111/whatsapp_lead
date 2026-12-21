@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Copy, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Loader2, Trash2, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ChipInput } from "@/components/ui/ChipInput";
 import { NODE_META } from "@/lib/chatbot/types";
 import { looksLikeAQuestion } from "@/lib/chatbot/validation";
+import { uploadTemplateMedia } from "@/hooks/useTemplates";
 import type {
   AnyNodeData,
   ApiNodeData,
@@ -444,6 +445,30 @@ function AnswerIsReported({ name }: { name?: string }) {
 }
 
 function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; set: Setter; variables?: FlowVariable[] }) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const accept = data.mediaType === "video" ? "video/mp4,video/3gpp"
+    : data.mediaType === "audio" ? "audio/mpeg,audio/ogg,audio/aac"
+    : data.mediaType === "document" ? "application/pdf"
+    : "image/jpeg,image/png,image/webp";
+
+  async function upload(file: File) {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const uploaded = await uploadTemplateMedia(file);
+      if (!uploaded.url) {
+        setUploadError("The file uploaded, but there is no public link to send it from. Paste a URL instead.");
+        return;
+      }
+      set({ mediaUrl: uploaded.url });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "The upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <>
       <Field label="Message text" htmlFor="np-text">
@@ -478,9 +503,6 @@ function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; s
         </div>
       )}
 
-      <Field label="Media URL (optional)" htmlFor="np-media">
-        <input id="np-media" className={inputClass} value={data.mediaUrl ?? ""} onChange={(e) => set({ mediaUrl: e.target.value })} placeholder="https://…" />
-      </Field>
       <div>
         <span className={labelCls}>Media type</span>
         <select className={inputClass} value={data.mediaType ?? "image"} onChange={(e) => set({ mediaType: e.target.value as MessageNodeData["mediaType"] })}>
@@ -489,6 +511,28 @@ function MessageFields({ data, set, variables = [] }: { data: MessageNodeData; s
           ))}
         </select>
       </div>
+      <div>
+        <span className={labelCls}>Upload a file</span>
+        <label className="relative mt-1 flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-600 hover:border-slate-400">
+          {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+          {uploading ? "Uploading…" : "Choose a file"}
+          <input
+            type="file"
+            accept={accept}
+            className="absolute inset-0 cursor-pointer opacity-0"
+            disabled={uploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void upload(file);
+            }}
+          />
+        </label>
+        {uploadError && <p className="mt-1 text-[11px] text-rose-600">{uploadError}</p>}
+      </div>
+      <Field label="Or paste a URL" htmlFor="np-media">
+        <input id="np-media" className={inputClass} value={data.mediaUrl ?? ""} onChange={(e) => set({ mediaUrl: e.target.value })} placeholder="https://…" />
+      </Field>
       <Field label="Typing delay (seconds)" htmlFor="np-typing">
         <input id="np-typing" type="number" min={0} className={inputClass} value={data.typingDelay ?? 0} onChange={(e) => set({ typingDelay: Number(e.target.value) })} />
       </Field>
@@ -643,6 +687,20 @@ function MenuFields({ data, set, variables = [] }: { data: MenuNodeData; set: Se
           <b>Chatbot &rarr; Export responses</b>, and{" "}
           <span className="font-mono">{"{{"}{data.saveAs || "stream"}{"}}"}</span> in a later
           message. Left empty, the choice decides the branch and is then thrown away.
+        </p>
+      </Field>
+
+      <Field label="Wait before sending (seconds)" htmlFor="np-menu-delay">
+        <input
+          id="np-menu-delay"
+          type="number"
+          min={0}
+          className={inputClass}
+          value={data.typingDelay ?? 0}
+          onChange={(e) => set({ typingDelay: Number(e.target.value) })}
+        />
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          How long this menu waits after the previous message. 0 sends it straight away.
         </p>
       </Field>
 
