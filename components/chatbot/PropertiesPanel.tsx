@@ -1431,7 +1431,7 @@ function AiFields({ data, set }: { data: AiNodeData; set: Setter }) {
         <textarea id="np-prompt" rows={4} className={cn(inputClass, "resize-y")} value={data.prompt ?? ""} onChange={(e) => set({ prompt: e.target.value })} placeholder="Answer the customer's question using the knowledge base." />
       </Field>
       <Field label="Model" htmlFor="np-ai-model">
-        <input id="np-ai-model" className={inputClass} value={data.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Default tenant model" />
+        <input id="np-ai-model" className={inputClass} value={data.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Default customer model" />
       </Field>
       <Field label="Temperature" htmlFor="np-ai-temp">
         <input id="np-ai-temp" type="number" min={0} max={2} step={0.1} className={inputClass} value={data.temperature ?? 0.7} onChange={(e) => set({ temperature: Number(e.target.value) })} />

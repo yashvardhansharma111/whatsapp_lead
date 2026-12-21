@@ -94,7 +94,7 @@ const SURFACES: { Icon: LucideIcon; title: string; body: string; href: string }[
   },
   {
     Icon: Layers,
-    title: "Multi-tenant admin",
+    title: "Multi-customer admin",
     body: "Isolated workspaces, six roles, plan limits and feature gates enforced server-side.",
     href: "/features",
   },
@@ -181,7 +181,7 @@ const STACK = [
   "Vector retrieval",
   "Role-based access",
   "Webhook delivery",
-  "Multi-tenant isolation",
+  "Customer isolation",
 ];
 
 export default function PortfolioPage() {

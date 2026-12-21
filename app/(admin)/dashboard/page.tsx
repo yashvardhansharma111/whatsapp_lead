@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
                       <Cell key={p.planName} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip {...tooltipStyle} formatter={(v, n) => [`${Number(v)} tenants`, String(n)]} />
+                  <Tooltip {...tooltipStyle} formatter={(v, n) => [`${Number(v)} customers`, String(n)]} />
                   <Legend
                     verticalAlign="bottom"
                     iconType="circle"

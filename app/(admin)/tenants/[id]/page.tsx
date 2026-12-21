@@ -135,7 +135,7 @@ function useTenant(id: string) {
     queryKey: ["admin", "tenant", id],
     queryFn: async () => {
       const res = await fetch(`/api/admin/tenants/${id}`);
-      if (!res.ok) throw new Error(`Failed to load tenant (${res.status})`);
+      if (!res.ok) throw new Error(`Failed to load customer (${res.status})`);
       const json = await res.json();
       return json.data as TenantDetail;
     },
@@ -516,9 +516,9 @@ export default function TenantDetailPage({ params }: { params: Promise<{ id: str
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <Building2 className="h-12 w-12 text-slate-300" />
-        <p className="text-slate-500">Tenant not found or failed to load.</p>
+        <p className="text-slate-500">Customer not found or failed to load.</p>
         <AdminButton variant="secondary" onClick={() => router.push("/tenants")}>
-          <ArrowLeft className="h-4 w-4" /> Back to tenants
+          <ArrowLeft className="h-4 w-4" /> Back to customers
         </AdminButton>
       </div>
     );
@@ -534,7 +534,7 @@ export default function TenantDetailPage({ params }: { params: Promise<{ id: str
         onClick={() => router.push("/tenants")}
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-900"
       >
-        <ArrowLeft className="h-4 w-4" /> All tenants
+        <ArrowLeft className="h-4 w-4" /> All customers
       </button>
 
       <AdminPageHeader

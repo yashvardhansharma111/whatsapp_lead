@@ -5,11 +5,11 @@ import { planOverages, type PlanCaps, type UsedCounts } from "../lib/billing/ove
 
 // ─── Visibility / ownership rules ─────────────────────────────────────────────
 
-test("a public plan cannot belong to a tenant", () => {
+test("a public plan cannot belong to a customer", () => {
   const result = resolvePlanScope({ visibility: "PUBLIC", ownerTenantId: "tenant_1" });
 
   assert.equal(result.ok, false);
-  assert.match(result.ok === false ? result.error : "", /public plan cannot belong to a tenant/i);
+  assert.match(result.ok === false ? result.error : "", /public plan cannot belong to a customer/i);
 });
 
 test("ownership is judged against the visibility already stored, not just the patch", () => {

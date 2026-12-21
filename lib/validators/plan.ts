@@ -138,7 +138,7 @@ export function resolvePlanScope<T extends PlanWriteInput>(
     return {
       ok: false,
       error:
-        "A public plan cannot belong to a tenant — set visibility to PRIVATE, or clear the owner.",
+        "A public plan cannot belong to a customer — set visibility to PRIVATE, or clear the owner.",
     };
   }
 

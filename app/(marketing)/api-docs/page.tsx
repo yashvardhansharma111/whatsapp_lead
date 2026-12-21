@@ -44,7 +44,7 @@ const CONCEPTS: { Icon: LucideIcon; title: string; body: string }[] = [
   {
     Icon: KeyRound,
     title: "Workspace-scoped keys",
-    body: "Every key belongs to exactly one workspace. There is no cross-workspace read, so a leaked key can never reach another tenant's data.",
+    body: "Every key belongs to exactly one workspace. There is no cross-workspace read, so a leaked key can never reach another customer's data.",
   },
   {
     Icon: Send,

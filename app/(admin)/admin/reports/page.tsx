@@ -119,7 +119,7 @@ export default function ReportsPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Platform Reports</h1>
-          <p className="text-sm text-slate-500">Detailed metrics across all tenants</p>
+          <p className="text-sm text-slate-500">Detailed metrics across all customers</p>
         </div>
         <button
           onClick={downloadCsv}

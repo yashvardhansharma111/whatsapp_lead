@@ -62,7 +62,7 @@ export default function ApiDocsPage() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-slate-900">Public REST API</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Reference for the tenant-facing <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono">/v1</code> API.
+          Reference for the customer-facing <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono">/v1</code> API.
           Clients generate their key from <strong>Settings → Webhooks &amp; API</strong>.
         </p>
       </div>
@@ -97,8 +97,8 @@ export default function ApiDocsPage() {
           {/* Authentication */}
           <Section id="auth" title="Authentication">
             <p className="text-sm text-slate-600">
-              Every request must include the tenant&apos;s API key in the <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-mono">X-Api-Key</code> header.
-              Keys are generated per-tenant from <strong>Settings → Webhooks &amp; API</strong> and are never shown again after creation.
+              Every request must include the customer&apos;s API key in the <code className="rounded bg-slate-100 px-1 py-0.5 text-xs font-mono">X-Api-Key</code> header.
+              Keys are generated per customer from <strong>Settings → Webhooks &amp; API</strong> and are never shown again after creation.
             </p>
             <CodeBlock code={`curl ${BASE}/v1/templates \\
   -H "X-Api-Key: abc123..."`} />
@@ -108,7 +108,7 @@ export default function ApiDocsPage() {
           <Section id="plan" title="Plan gating">
             <Card className="border-amber-100 bg-amber-50 p-4">
               <p className="text-sm text-amber-800">
-                API access requires the <strong>api_access</strong> feature on the tenant&apos;s active plan.
+                API access requires the <strong>api_access</strong> feature on the customer&apos;s active plan.
                 If not enabled, the guard returns <code className="rounded bg-amber-100 px-1 text-xs font-mono">403 Forbidden</code> with:
               </p>
               <CodeBlock code={`{ "statusCode": 403, "message": "API access is not enabled on your current plan. Please upgrade." }`} />
@@ -121,7 +121,7 @@ export default function ApiDocsPage() {
           {/* GET /v1/templates */}
           <Section id="templates" title="List approved templates" badge="GET">
             <p className="text-sm font-mono text-slate-500">{BASE}/v1/templates</p>
-            <p className="text-sm text-slate-600">Returns all APPROVED message templates for the tenant.</p>
+            <p className="text-sm text-slate-600">Returns all APPROVED message templates for the customer.</p>
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Query params</p>
               <table className="w-full text-left text-xs">

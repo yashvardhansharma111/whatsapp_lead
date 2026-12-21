@@ -5,7 +5,7 @@ import LegalPage, { type LegalSection } from "@/components/marketing/LegalPage";
 export const metadata: Metadata = {
   title: "Security — Waboxa",
   description:
-    "How Waboxa protects your workspace: tenant isolation, encryption in transit and at rest, access control, and how to report a vulnerability.",
+    "How Waboxa protects your workspace: customer isolation, encryption in transit and at rest, access control, and how to report a vulnerability.",
 };
 
 /**
@@ -26,7 +26,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: "Workspace Isolation",
     paragraphs: [
-      "Waboxa is multi-tenant, and every record in the database belongs to exactly one workspace. Every query the application makes is scoped to the workspace of the signed-in session before it reaches the database — isolation is enforced in the data layer rather than checked in the interface.",
+      "Every record in the database belongs to exactly one customer workspace. Every query the application makes is scoped to the workspace of the signed-in session before it reaches the database — isolation is enforced in the data layer rather than checked in the interface.",
       "There is no code path that reads across workspaces, including for support. When our team needs to look at your workspace to help you, we ask you first.",
     ],
   },

@@ -132,7 +132,7 @@ function useAdminTenants(filters: TenantFilters) {
       params.set("page", String(filters.page));
       params.set("limit", String(filters.pageSize));
       const res = await fetch(`/api/admin/tenants?${params.toString()}`);
-      if (!res.ok) throw new Error(`Failed to load tenants (${res.status})`);
+      if (!res.ok) throw new Error(`Failed to load customers (${res.status})`);
       const json = await res.json();
       const rows = json.data ?? json;
       const total = json.pagination?.total ?? (Array.isArray(rows) ? rows.length : 0);
@@ -321,7 +321,7 @@ export default function AdminTenantsPage() {
             value={search}
             onChange={(e) => { setSearch(e.target.value); resetPage(); }}
             placeholder="Search by name or web address…"
-            aria-label="Search tenants"
+            aria-label="Search customers"
             className={cn(adminInputClass, "pl-9")}
           />
         </div>
