@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, Pencil, Plus, Search, Settings2 } from "lucide-react";
+import { Package, Pencil, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
 import { Button, Card, EmptyState, Modal, PageHeader, Skeleton, inputClass } from "@/components/ui";
 import { useNumberFilter } from "@/hooks/useWhatsAppNumbers";
 import { uploadTemplateMedia } from "@/hooks/useTemplates";
@@ -69,7 +69,7 @@ export default function CataloguePage() {
     numbers.find((n) => n.connected) ??
     null;
 
-  const { data: catalogue, isLoading: productsLoading, isError: productsFailed, error: productsError } = useQuery<{ products: Product[] }>({
+  const { data: catalogue, isLoading: productsLoading, isFetching: productsFetching, isError: productsFailed, error: productsError, refetch: refetchProducts } = useQuery<{ products: Product[] }>({
     queryKey: ["catalogue-products", connected?.id, search],
     enabled: Boolean(connected),
     queryFn: async () => {
@@ -160,6 +160,16 @@ export default function CataloguePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900">Products</h2>
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={productsFetching}
+                onClick={() => { void refetchProducts(); }}
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", productsFetching && "animate-spin")} />
+                {productsFetching && !productsLoading ? "Syncing…" : "Sync"}
+              </Button>
               <Button type="button" size="sm" onClick={() => setEditing("new")}>
                 <Plus className="h-3.5 w-3.5" /> Add product
               </Button>
@@ -175,7 +185,7 @@ export default function CataloguePage() {
             </div>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            The label on each product is Meta’s own status. Only Approved shows in WhatsApp.
+            The label on each product is Meta’s own status. Sync checks it again without reloading the page. Only Approved shows in WhatsApp.
             A new or edited product usually takes a few minutes, and can take up to a day.
             Until then the shop in the chat can disappear.
           </p>
