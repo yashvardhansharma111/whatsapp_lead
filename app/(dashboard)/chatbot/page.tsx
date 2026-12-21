@@ -52,6 +52,7 @@ export default function ChatbotPage() {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [localDraft, setLocalDraft] = useState<ChatbotFlow | null>(null);
   const [confirmCloseLocal, setConfirmCloseLocal] = useState(false);
@@ -234,7 +235,7 @@ export default function ChatbotPage() {
                             icon={Trash2}
                             label="Delete"
                             danger
-                            onClick={() => { setMenuId(null); setDeletingId(f.id); }}
+                            onClick={() => { setMenuId(null); setDeleteStep(1); setDeletingId(f.id); }}
                           />
                         </div>
                       </>
@@ -295,21 +296,33 @@ export default function ChatbotPage() {
 
       <Modal
         open={!!deletingId}
-        onClose={() => setDeletingId(null)}
-        title="Delete flow?"
-        description="This permanently removes the flow and its nodes. This cannot be undone."
+        onClose={() => { if (!deleteFlow.isPending) { setDeletingId(null); setDeleteStep(1); } }}
+        title={deleteStep === 1 ? "Delete this flow?" : "Delete it permanently?"}
+        description={
+          deleteStep === 1
+            ? `“${flows.find((f) => f.id === deletingId)?.name ?? "This flow"}” is about to be removed. This is only the first confirmation. Nothing is deleted yet.`
+            : `This is the second confirmation. “${flows.find((f) => f.id === deletingId)?.name ?? "This flow"}” and every step in it will be gone. This cannot be undone.`
+        }
       >
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end max-sm:[&>button]:h-10 max-sm:[&>button]:w-full pt-2">
-          <Button variant="secondary" onClick={() => setDeletingId(null)}>Cancel</Button>
-          <Button
-            variant="danger"
-            disabled={deleteFlow.isPending}
-            onClick={() => {
-              if (deletingId) deleteFlow.mutate(deletingId, { onSettled: () => setDeletingId(null) });
-            }}
-          >
-            {deleteFlow.isPending ? "Deleting…" : "Delete flow"}
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end max-sm:[&>button]:h-10 max-sm:[&>button]:w-full">
+          <Button variant="secondary" disabled={deleteFlow.isPending} onClick={() => { setDeletingId(null); setDeleteStep(1); }}>
+            Cancel
           </Button>
+          {deleteStep === 1 ? (
+            <Button variant="danger" onClick={() => setDeleteStep(2)}>
+              Continue
+            </Button>
+          ) : (
+            <Button
+              variant="danger"
+              disabled={deleteFlow.isPending}
+              onClick={() => {
+                if (deletingId) deleteFlow.mutate(deletingId, { onSettled: () => { setDeletingId(null); setDeleteStep(1); } });
+              }}
+            >
+              {deleteFlow.isPending ? "Deleting…" : "Delete flow"}
+            </Button>
+          )}
         </div>
       </Modal>
     </div>
