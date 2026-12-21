@@ -29,6 +29,8 @@ interface Product {
   currency: string | null;
   availability: string | null;
   imageUrl: string | null;
+  review?: "approved" | "pending" | "rejected" | "outdated" | "not_reviewed";
+  reviewLabel?: string;
 }
 
 async function readJson<T>(res: Response, fallback: string): Promise<T> {
@@ -49,6 +51,7 @@ async function readJson<T>(res: Response, fallback: string): Promise<T> {
  */
 export default function CataloguePage() {
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<Product["review"] | "all">("all");
   const [editing, setEditing] = useState<Product | null | "new">(null);
   const qc = useQueryClient();
 
@@ -78,6 +81,8 @@ export default function CataloguePage() {
       );
     },
   });
+
+  const products = (catalogue?.products ?? []).filter((p) => status === "all" || p.review === status);
 
   return (
     <div>
@@ -170,9 +175,25 @@ export default function CataloguePage() {
             </div>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            A new or edited product does not show in WhatsApp straight away. Meta reviews it first.
-            That usually takes a few minutes, and can take up to a day. Until then the shop in the chat can disappear.
+            The label on each product is Meta’s own status. Only Approved shows in WhatsApp.
+            A new or edited product usually takes a few minutes, and can take up to a day.
+            Until then the shop in the chat can disappear.
           </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatus(f.id)}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-xs font-medium",
+                  status === f.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
 
           {productsLoading ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -186,19 +207,26 @@ export default function CataloguePage() {
             <EmptyState
               icon={Package}
               title="No products"
-              description="Add a product here. It appears in WhatsApp once Meta accepts it."
+              description="Add a product here. It appears in WhatsApp once Meta marks it Approved."
               action={<Button type="button" size="sm" onClick={() => setEditing("new")}><Plus className="h-3.5 w-3.5" /> Add product</Button>}
             />
+          ) : products.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">No products with this status.</p>
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {catalogue!.products.map((p) => (
+              {products.map((p) => (
                 <div key={p.id} className="flex gap-3 rounded-lg border border-slate-200 p-3">
                   {p.imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded object-cover" />
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">{p.name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium text-slate-900">{p.name}</p>
+                      <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium", reviewClass(p.review))}>
+                        {p.reviewLabel ?? "Not reviewed"}
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-500">{p.price ?? "—"}</p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-400">{p.retailerId}</p>
                     {p.availability && p.availability !== "in stock" && (
@@ -232,6 +260,25 @@ export default function CataloguePage() {
       )}
     </div>
   );
+}
+
+const STATUS_FILTERS: { id: Product["review"] | "all"; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "approved", label: "Approved" },
+  { id: "pending", label: "Pending" },
+  { id: "outdated", label: "Reviewing again" },
+  { id: "not_reviewed", label: "Not reviewed" },
+  { id: "rejected", label: "Rejected" },
+];
+
+function reviewClass(review: Product["review"]): string {
+  switch (review) {
+    case "approved": return "bg-emerald-100 text-emerald-800";
+    case "rejected": return "bg-rose-100 text-rose-800";
+    case "pending":
+    case "outdated": return "bg-amber-100 text-amber-800";
+    default: return "bg-slate-100 text-slate-600";
+  }
 }
 
 const CURRENCIES = ["INR", "USD", "AED", "EUR", "GBP"];
