@@ -84,6 +84,7 @@ export function TenantUserAccess({
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
+  const [permDraft, setPermDraft] = useState<Record<string, boolean | null>>({});
 
   const key = ["admin", "tenant", tenantId, "user", user.id, "access"];
   const base = `/api/admin/tenants/${tenantId}/users/${user.id}/access`;
@@ -100,6 +101,7 @@ export function TenantUserAccess({
     onSuccess: () => {
       setError(null);
       setRole(null);
+      setPermDraft({});
       qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ["admin", "tenant", tenantId] });
     },
@@ -163,12 +165,7 @@ export function TenantUserAccess({
             </label>
 
             {current !== (data?.user.role ?? user.role) && (
-              <div className="mt-2 flex justify-end">
-                <AdminButton size="sm" disabled={save.isPending} onClick={() => save.mutate({ role: current })}>
-                  {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Change role
-                </AdminButton>
-              </div>
+              <p className="mt-2 text-xs text-amber-800">Role change is included when you save.</p>
             )}
 
             {owner ? (
@@ -194,9 +191,14 @@ export function TenantUserAccess({
                                 {PERMISSION_LABEL[perm] ?? perm}
                               </span>
                               <PermissionTriState
-                                value={cells[perm].override}
+                                value={perm in permDraft ? permDraft[perm] : cells[perm].override}
                                 disabled={save.isPending}
-                                onChange={(allowed) => save.mutate({ permissions: { [perm]: allowed } })}
+                                onChange={(allowed) => setPermDraft((d) => {
+                                  const next = { ...d };
+                                  if (allowed === cells[perm].override) delete next[perm];
+                                  else next[perm] = allowed;
+                                  return next;
+                                })}
                               />
                             </li>
                           ))}
@@ -205,12 +207,24 @@ export function TenantUserAccess({
                     );
                   })}
                 </div>
-                <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                <p className="mt-4 text-xs leading-relaxed text-slate-500">
                   <Minus className="mr-1 inline h-3 w-3" /> follows their role&apos;s default.
-                  A change takes effect on their next click — they do not have to sign in again.
                 </p>
               </>
             )}
+            <div className="mt-4 flex justify-end">
+              <AdminButton
+                size="sm"
+                disabled={save.isPending || (current === (data?.user.role ?? user.role) && Object.keys(permDraft).length === 0)}
+                onClick={() => save.mutate({
+                  ...(current !== (data?.user.role ?? user.role) ? { role: current } : {}),
+                  ...(Object.keys(permDraft).length ? { permissions: permDraft } : {}),
+                })}
+              >
+                {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save
+              </AdminButton>
+            </div>
           </>
         )}
       </div>

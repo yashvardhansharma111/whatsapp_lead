@@ -71,7 +71,6 @@ import { PropertiesPanel } from "./PropertiesPanel";
 import { PreviewPanel } from "./PreviewPanel";
 import { useFlowEditor } from "./useFlowEditor";
 
-const AUTOSAVE_MS = 900;
 
 const uid = (p = "n") =>
   `${p}_${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10)}`;
@@ -209,7 +208,6 @@ function FlowCanvas({
   const [savedSig, setSavedSig] = useState<string>("");
   const savedSigRef = useRef<string>("");
   const inFlightSig = useRef<string>("");
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clipboard = useRef<{ nodes: Node[]; edges: Edge[] } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -249,28 +247,6 @@ function FlowCanvas({
   );
   const dirty = ready && currentSig !== savedSig;
 
-  // ── Debounced autosave (only changed docs, no duplicate in-flight) ─────────
-  const doSave = useCallback(
-    (sig: string) => {
-      if (sig === savedSigRef.current || sig === inFlightSig.current) return;
-      if (localOnly) {
-        markSaved(sig);
-        return;
-      }
-      inFlightSig.current = sig;
-      autosave.mutate(
-        { id: flowId, nodes: serializeNodes(nodes), edges: serializeEdges(edges), ...triggerOf(nodes) },
-        {
-          onSuccess: () => markSaved(sig),
-          onSettled: () => {
-            inFlightSig.current = "";
-          },
-        },
-      );
-    },
-    [flowId, nodes, edges, autosave, localOnly, markSaved],
-  );
-
   const saveNow = useCallback(async () => {
     const sig = currentSig;
     if (sig === savedSigRef.current) return;
@@ -289,14 +265,18 @@ function FlowCanvas({
     }
   }, [autosave, currentSig, flowId, localOnly, markSaved, nodes, edges]);
 
+  // Leaving with an unsaved canvas used to be safe because every edit was written
+  // on its own. That write happened on each drag, so a flow in progress kept the
+  // database busy. Save is now explicit, and closing has to say so.
   useEffect(() => {
-    if (!ready || !dirty) return;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => doSave(currentSig), AUTOSAVE_MS);
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (!dirty || localOnly) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
     };
-  }, [currentSig, dirty, ready, doSave]);
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [dirty, localOnly]);
 
   // Snapshot before structural removals (keyboard Delete flows through here);
   // continuous drag/selection changes apply live without touching history.
@@ -631,7 +611,14 @@ function FlowCanvas({
     <div ref={wrapperRef} className="fixed inset-0 z-50 flex flex-col bg-white">
       {/* Toolbar */}
       <header className="flex items-center gap-2 border-b border-slate-200 px-2 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4">
-        <button onClick={onClose} aria-label="Back to flows" className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:p-1.5">
+        <button
+          onClick={() => {
+            if (dirty && !localOnly && !window.confirm("This flow has unsaved changes. Leave without saving?")) return;
+            onClose();
+          }}
+          aria-label="Back to flows"
+          className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:p-1.5"
+        >
           <X className="h-5 w-5" />
         </button>
         <div className="min-w-0 flex-1 sm:flex-none">
@@ -653,14 +640,11 @@ function FlowCanvas({
             <Play className="h-4 w-4" />
             <span className="hidden sm:inline">Test</span>
           </Button>
-          {/* A greyed-out "Save" reads as a broken button, and it is the single most
-              reported thing on this screen — the canvas autosaves, so there is usually
-              nothing to save, and saying "Saved" is the honest version of that. */}
           <Button
-            variant="secondary"
+            variant={dirty ? "primary" : "secondary"}
             size="sm"
             aria-label={dirty ? "Save" : "Everything is saved"}
-            title={dirty ? "Save now" : "Everything is saved — the canvas saves itself as you work"}
+            title={dirty ? "Save this flow" : "Everything is saved"}
             onClick={() => void saveNow()}
             disabled={!dirty || autosave.isPending}
           >

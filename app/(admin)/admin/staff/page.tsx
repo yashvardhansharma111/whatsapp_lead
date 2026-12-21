@@ -260,6 +260,7 @@ function StaffAccess({
   onError: (m: string) => void;
 }) {
   const qc = useQueryClient();
+  const [draft, setDraft] = useState<Record<string, boolean | null>>({});
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "staff", staff.id, "permissions"],
@@ -269,19 +270,21 @@ function StaffAccess({
       ),
   });
 
-  const set = useMutation({
-    mutationFn: (v: { permission: string; allowed: boolean | null }) =>
+  const save = useMutation({
+    mutationFn: (permissions: Record<string, boolean | null>) =>
       api(`/api/admin/staff/${staff.id}/permissions`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ permissions: { [v.permission]: v.allowed } }),
+        body: JSON.stringify({ permissions }),
       }),
     onSuccess: () => {
+      setDraft({});
       qc.invalidateQueries({ queryKey: ["admin", "staff", staff.id, "permissions"] });
       qc.invalidateQueries({ queryKey: ["admin", "staff"] });
     },
     onError: (e: Error) => onError(e.message),
   });
+  const dirtyCount = Object.keys(draft).length;
 
   const cells = data?.permissions ?? {};
 
@@ -302,19 +305,29 @@ function StaffAccess({
                   <p className="text-xs text-slate-500">{label.detail}</p>
                 </div>
                 <PermissionTriState
-                  value={cell.override}
-                  disabled={set.isPending}
-                  onChange={(allowed) => set.mutate({ permission: perm, allowed })}
+                  value={perm in draft ? draft[perm] : cell.override}
+                  disabled={save.isPending}
+                  onChange={(allowed) => setDraft((d) => {
+                    const next = { ...d };
+                    if (allowed === cell.override) delete next[perm];
+                    else next[perm] = allowed;
+                    return next;
+                  })}
                 />
               </li>
             );
           })}
         </ul>
       )}
-      <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-        <Minus className="mr-1 inline h-3 w-3" /> follows their role&apos;s default.
-        A change takes effect on their next click — they do not have to sign in again.
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs leading-relaxed text-slate-500">
+          <Minus className="mr-1 inline h-3 w-3" /> follows their role&apos;s default. Nothing changes for them until you save.
+        </p>
+        <AdminButton size="sm" disabled={dirtyCount === 0 || save.isPending} onClick={() => save.mutate(draft)}>
+          {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+          {dirtyCount ? `Save ${dirtyCount}` : "Save"}
+        </AdminButton>
+      </div>
     </Modal>
   );
 }

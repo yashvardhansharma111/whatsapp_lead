@@ -9,7 +9,7 @@
  * being built, and clicking a row in the list walks the canvas over to it.
  *
  * Passed as context rather than folded into each node's `data`, because `data` is what
- * gets saved: a warning written in there would count as an edit and autosave it.
+ * gets saved: a warning written in there would be stored with the flow.
  */
 
 import { createContext, useContext } from "react";
