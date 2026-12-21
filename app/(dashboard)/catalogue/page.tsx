@@ -83,7 +83,7 @@ export default function CataloguePage() {
     <div>
       <PageHeader
         title="Product catalogue"
-        description="Products come from your Meta Commerce Manager, so what you see here is what customers see."
+        description="Saved to this number’s WhatsApp catalogue. Customers see a product after Meta finishes reviewing it."
       />
 
       <Card className="mb-4 p-5">
@@ -169,6 +169,10 @@ export default function CataloguePage() {
               </div>
             </div>
           </div>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+            A new or edited product does not show in WhatsApp straight away. Meta reviews it first.
+            That usually takes a few minutes, and can take up to a day. Until then the shop in the chat can disappear.
+          </p>
 
           {productsLoading ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
