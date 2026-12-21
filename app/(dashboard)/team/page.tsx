@@ -35,6 +35,7 @@ import {
 import { cn, formatCompact, timeAgo } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { RolePermissionsCard } from "@/components/team/RolePermissionsCard";
 
 type Member = User & { _count?: { assignedConvs?: number; assignedTickets?: number } | null };
 
@@ -382,6 +383,8 @@ export default function TeamPage() {
           </>
         )}
       </Card>
+
+      <RolePermissionsCard />
 
       <InviteModal open={open} onClose={() => setOpen(false)} />
       <ChangeRoleModal member={editingMember} onClose={() => setEditingMember(null)} />
