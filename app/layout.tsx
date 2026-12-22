@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -29,6 +30,9 @@ export const metadata: Metadata = {
     icon: "/favicon.ico",
     apple: "/apple-icon",
   },
+  verification: {
+    google: "tkIuwfUTBFXb3ZmuXEvoZsB3KE5I8WnVz_LZKh48BPk",
+  },
 };
 
 export default function RootLayout({
@@ -42,6 +46,16 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-white text-slate-900">
+        <Script id="gtag-init" strategy="beforeInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+        </Script>
+        <Script
+          id="gtm"
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-PV6L2JGV"
+          strategy="afterInteractive"
+        />
         <Providers>{children}</Providers>
       </body>
     </html>
