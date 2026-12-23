@@ -196,8 +196,7 @@ function ApiKeySection() {
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           onClick={() => generate.mutate()}
-          disabled={generate.isPending || data?.planAllows === false}
-          title={data?.planAllows === false ? "Upgrade your plan to use API access" : undefined}
+          disabled={generate.isPending}
           className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${generate.isPending ? "animate-spin" : ""}`} />
