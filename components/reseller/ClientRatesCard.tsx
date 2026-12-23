@@ -76,7 +76,8 @@ export function ClientRatesCard({ clientId }: { clientId: string }) {
                       type="number"
                       min={r.platformMinor ?? 0}
                       value={value}
-                      placeholder={inherited === null ? "Not priced — free" : `Standard ${inherited}`}
+                      placeholder={inherited === null ? "Free" : `Standard ${inherited}`}
+                      title={inherited === null ? "Not priced — messages are free" : undefined}
                       onChange={(e) => setEdits((x) => ({ ...x, [r.category]: e.target.value }))}
                       className={cn(inputClass, "h-10 w-32 sm:h-9 sm:w-36")}
                       aria-label={`Price for ${RATE_LABEL[r.category]}`}

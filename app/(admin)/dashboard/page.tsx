@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
     <>
       <AdminPageHeader
         title="Platform Overview"
-        description="Real-time stats across every workspace on Corescent."
+        description={`Real-time stats across every workspace on ${process.env.NEXT_PUBLIC_BRAND_NAME ?? "Waboxa"}.`}
         action={
           <AdminBadge tone={isError ? "rose" : isLoading ? "amber" : "emerald"}>
             <span className="h-1.5 w-1.5 rounded-full bg-current" />

@@ -95,7 +95,8 @@ export function TenantRatesPanel({ tenantId }: { tenantId: string }) {
                       type="number"
                       min={0}
                       value={value}
-                      placeholder={inherited === null ? "Not priced — free" : `Inherits ${inherited}`}
+                      placeholder={inherited === null ? "Free" : `Inherits ${inherited}`}
+                      title={inherited === null ? "Not priced — messages are free" : undefined}
                       onChange={(e) => setEdits((x) => ({ ...x, [r.category]: e.target.value }))}
                       className={cn(adminInputClass, "h-10 w-36 sm:h-9 sm:w-44")}
                       aria-label={`Custom price for ${RATE_LABEL[r.category]}`}

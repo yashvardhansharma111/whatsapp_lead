@@ -37,7 +37,9 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? undefined;
   const panel = await getSection("login", host).catch(() => null);
   const headline = String(panel?.content.headline ?? "").trim() || brand.loginHeadline;
-  const subtext  = String(panel?.content.subtext ?? "").trim() || brand.loginSubtext;
+  const signingUp = (h.get("x-pathname") ?? "").startsWith("/register");
+  const subtext  = String(panel?.content.subtext ?? "").trim()
+    || (signingUp ? `Create a workspace on ${brand.name}.` : brand.loginSubtext);
   const features = (panel?.items.loginFeature ?? [])
     .map((f) => String(f.label ?? "").trim())
     .filter(Boolean);

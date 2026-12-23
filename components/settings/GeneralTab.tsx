@@ -250,7 +250,7 @@ export function GeneralTab() {
                 placeholder="crm.acmerealty.com"
               />
               <p className="mt-1.5 text-xs text-slate-500">
-                Point a CNAME record at <code className="font-mono">{process.env.NEXT_PUBLIC_CNAME_TARGET ?? "cname.vercel-dns.com"}</code>, then contact support to activate it.
+                Add this domain on Branding, point the record it shows at your site, then use Check now. It goes live once that record is visible.
               </p>
             </Field>
             )}

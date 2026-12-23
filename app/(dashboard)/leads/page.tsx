@@ -6,6 +6,7 @@ type LeadScoreLabel = "COLD" | "WARM" | "HOT" | "QUALIFIED";
 import { LeadExportModal } from "@/components/leads/LeadExportModal";
 import { AiSpendBar } from "@/components/leads/AiSpendBar";
 import { useLeads } from "@/hooks/useLeads";
+import { useTeam } from "@/hooks/useTeam";
 import { useLeadStages } from "@/hooks/useLeadStages";
 import {
   Avatar,
@@ -65,13 +66,18 @@ export default function LeadsPage() {
     return leads.map((l) => (overrides[l.id] ? { ...l, stageId: overrides[l.id] } : l));
   }, [data, overrides]);
 
+  const { data: teamData } = useTeam();
   const agents = useMemo(() => {
     const map = new Map<string, string>();
+    const team = Array.isArray(teamData) ? teamData : (teamData?.data ?? teamData?.users ?? []);
+    for (const member of team as { id?: string; name?: string | null; isActive?: boolean }[]) {
+      if (member?.id && member.isActive !== false) map.set(member.id, member.name || "Unnamed");
+    }
     for (const l of allLeads) {
-      if (l.assignedTo?.id) map.set(l.assignedTo.id, l.assignedTo.name ?? "Unnamed agent");
+      if (l.assignedTo?.id && !map.has(l.assignedTo.id)) map.set(l.assignedTo.id, l.assignedTo.name ?? "Unnamed agent");
     }
     return [...map.entries()].map(([id, name]) => ({ id, name }));
-  }, [allLeads]);
+  }, [allLeads, teamData]);
 
   const leads = useMemo(() => {
     const q = search.trim().toLowerCase();

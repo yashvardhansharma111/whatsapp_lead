@@ -55,7 +55,9 @@ export function OnboardingGate() {
   const { data, isLoading } = useOnboarding();
   const [dismissed, setDismissed] = useState(false);
 
-  if (isLoading || !data || data.completed || dismissed) return null;
+  // An account that already has WhatsApp connected has finished the part this
+  // wizard exists for. Showing it again on every visit was the complaint.
+  if (isLoading || !data || data.completed || data.steps.whatsapp || dismissed) return null;
   return <OnboardingWizard data={data} onDismiss={() => setDismissed(true)} />;
 }
 

@@ -207,7 +207,7 @@ export default function BillingPage() {
                     </Button>
                   </Link>
                 ) : (
-                  data?.status !== "CANCELLED" && (
+                  data?.planId && data.status && data.status !== "CANCELLED" && (
                     <Button
                       variant="ghost"
                       className="text-rose-600 hover:bg-rose-50"

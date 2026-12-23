@@ -11,6 +11,7 @@ import {
   DEFAULT_NOTIFICATION_PREFS, NOTIFICATION_EVENTS, type ChannelPrefs, type NotificationEvent, type NotificationPrefs,
 } from "@/lib/notifications/prefs";
 import { currentPushState, disablePush, enablePush, type PushState } from "@/lib/notifications/push";
+import { useBrand } from "@/components/BrandProvider";
 
 type Channel = keyof ChannelPrefs;
 
@@ -21,6 +22,7 @@ const CHANNELS: { key: Channel; label: string }[] = [
 ];
 
 export function NotificationsTab() {
+  const { name: brandName } = useBrand();
   const { data: serverPrefs } = useNotificationPrefs();
   const save = useSaveNotificationPrefs();
   const { showToast } = useToast();
@@ -113,7 +115,7 @@ export function NotificationsTab() {
             <h2 className="font-semibold text-slate-900">Per-event preferences</h2>
             <p className="mt-0.5 text-sm leading-snug text-slate-500">
               In-app is the toast and the bell, Browser is your browser&apos;s own notification — the one
-              that reaches you with Waboxa closed — and Sound plays alongside the toast. Nothing is sent
+              that reaches you with {brandName} closed — and Sound plays alongside the toast. Nothing is sent
               by email or text, and nothing leaves your browser.
             </p>
           </div>

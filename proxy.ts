@@ -227,15 +227,24 @@ export default auth((req) => {
 
   if (AUTH_ROUTES.some((r) => pathname.startsWith(r))) {
     if (isLoggedIn) return NextResponse.redirect(here(homeFor(session?.user)));
-    return NextResponse.next();
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-pathname", pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const whiteLabelHost = !isPlatformHost(req.headers.get("host") ?? "");
 
   // The brand site (landing + legal pages) exists only on white-label hosts, where it is
   // reached through the rewrites below. On the platform's own host it doesn't exist.
+  // The brand site is served by rewriting "/" (the address bar stays on the root).
+  // "/site" itself must not stay in the address bar: on the platform it already
+  // redirects home, and a custom domain has to do the same or the public URL
+  // becomes domain/site.
   if (pathname === "/site" || pathname.startsWith("/site/")) {
-    return whiteLabelHost ? NextResponse.next() : NextResponse.redirect(here("/"));
+    if (!whiteLabelHost) return NextResponse.redirect(here("/"));
+    if (pathname === "/site/terms") return NextResponse.redirect(here("/terms"));
+    if (pathname === "/site/privacy") return NextResponse.redirect(here("/privacy-policy"));
+    return NextResponse.redirect(here("/"));
   }
 
   if (PUBLIC_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"))) {

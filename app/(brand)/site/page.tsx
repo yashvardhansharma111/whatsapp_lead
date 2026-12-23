@@ -42,6 +42,22 @@ const inr = (n: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 const lim = (n: number) => (n > 0 ? n.toLocaleString("en-IN") : "Unlimited");
 
+/** Defaults still say the platform's name. A brand that has not rewritten them should read as itself. */
+function withBrandName<T>(value: T, brandName: string): T {
+  const platform = process.env.NEXT_PUBLIC_BRAND_NAME || "Waboxa";
+  if (!brandName || brandName.toLowerCase() === platform.toLowerCase()) return value;
+  if (typeof value === "string") return value.split(platform).join(brandName) as T;
+  if (Array.isArray(value)) return value.map((item) => withBrandName(item, brandName)) as T;
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = withBrandName(item, brandName);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export default async function BrandLandingPage() {
   const brand = await getRequestBrand();
   if (!brand.isWhiteLabel) redirect("/login");
@@ -59,7 +75,7 @@ export default async function BrandLandingPage() {
 
   // Scoped to this host, so each brand gets its own sections.
   const host = (await headers()).get("x-forwarded-host") ?? (await headers()).get("host") ?? undefined;
-  const home = await getHomeContent(host);
+  const home = withBrandName(await getHomeContent(host), brand.name);
 
   const hasContact = brand.supportEmail || brand.supportPhone || brand.address || brand.website;
 

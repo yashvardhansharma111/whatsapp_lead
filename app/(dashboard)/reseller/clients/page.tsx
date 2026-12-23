@@ -182,7 +182,7 @@ function ClientsPageInner() {
 
 function CreateClientModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
   const [form, setForm] = useState({ name: "", ownerName: "", ownerEmail: "", planId: "", trialDays: 14, categoryId: "" });
-  const [created, setCreated] = useState<{ email: string; tempPassword: string; emailSent: boolean } | null>(null);
+  const [created, setCreated] = useState<{ email: string; tempPassword: string; emailSent: boolean; emailReason?: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const plans = useQuery({
@@ -204,7 +204,7 @@ function CreateClientModal({ open, onClose, onCreated }: { open: boolean; onClos
 
   const create = useMutation({
     mutationFn: () =>
-      api<{ data: { owner: { email: string }; tempPassword: string; emailSent: boolean } }>("/api/reseller/clients", {
+      api<{ data: { owner: { email: string }; tempPassword: string; emailSent: boolean; emailReason?: string } }>("/api/reseller/clients", {
         method: "POST",
         json: {
           name: form.name,
@@ -216,7 +216,7 @@ function CreateClientModal({ open, onClose, onCreated }: { open: boolean; onClos
         },
       }),
     onSuccess: (r) => {
-      setCreated({ email: r.data.owner.email, tempPassword: r.data.tempPassword, emailSent: r.data.emailSent });
+      setCreated({ email: r.data.owner.email, tempPassword: r.data.tempPassword, emailSent: r.data.emailSent, emailReason: r.data.emailReason });
       onCreated();
     },
   });
@@ -239,7 +239,9 @@ function CreateClientModal({ open, onClose, onCreated }: { open: boolean; onClos
           <p className="text-slate-600">
             {created.emailSent
               ? `Login details were emailed to ${created.email}.`
-              : `The email to ${created.email} couldn't be sent — share these details yourself.`}
+              : created.emailReason === "smtp_missing"
+                ? `No outgoing email is set up yet, so nothing was sent to ${created.email}. Add SMTP under Settings, and share this password yourself.`
+                : `The email to ${created.email} couldn't be sent — share these details yourself.`}
           </p>
           <div className="break-all rounded-lg bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
             <p>Email: <span className="font-mono">{created.email}</span></p>

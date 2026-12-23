@@ -43,6 +43,7 @@ interface AdminTenant {
   slug: string;
   logo?: string | null;
   plan?: string | null;
+  subscriptionStatus?: string | null;
   users?: number;
   /**
    * Messages since the plan last renewed — not the calendar month, which is what the
@@ -426,9 +427,9 @@ export default function AdminTenantsPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2 pl-11">
                       <AdminBadge tone={planTone(t.plan)}>{t.plan ?? "—"}</AdminBadge>
-                      <AdminBadge tone={t.isActive ? "emerald" : "rose"}>
+                      <AdminBadge tone={!t.isActive ? "rose" : t.subscriptionStatus === "TRIALING" ? "sky" : "emerald"}>
                         <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                        {t.isActive ? "Active" : "Suspended"}
+                        {!t.isActive ? "Suspended" : t.subscriptionStatus === "TRIALING" ? "Trial" : "Active"}
                       </AdminBadge>
                       {t.accountType !== "RESELLER" && <WhatsAppBadge count={t.whatsappNumbers ?? 0} />}
                       <span className="text-xs text-slate-500">
@@ -495,9 +496,9 @@ export default function AdminTenantsPage() {
                       </td>
                       <td className={tdClass}>
                         <span className="flex flex-wrap gap-1">
-                          <AdminBadge tone={t.isActive ? "emerald" : "rose"}>
+                          <AdminBadge tone={!t.isActive ? "rose" : t.subscriptionStatus === "TRIALING" ? "sky" : "emerald"}>
                             <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                            {t.isActive ? "Active" : "Suspended"}
+                            {!t.isActive ? "Suspended" : t.subscriptionStatus === "TRIALING" ? "Trial" : "Active"}
                           </AdminBadge>
                           {t.accountType !== "RESELLER" && <WhatsAppBadge count={t.whatsappNumbers ?? 0} />}
                         </span>

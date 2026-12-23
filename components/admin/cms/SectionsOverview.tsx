@@ -12,6 +12,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { api } from "@/components/reseller/shared";
 import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, ExternalLink, EyeOff, MessageCircle, TriangleAlert } from "lucide-react";
 import {
@@ -45,6 +46,20 @@ export function CmsSectionsOverview({ basePath = "/admin/cms" }: { basePath?: st
     },
   });
 
+  const resellerSite = basePath.startsWith("/reseller");
+  const brandQuery = useQuery({
+    queryKey: ["reseller-branding"],
+    enabled: resellerSite,
+    queryFn: () => api<{ data: { domain?: string | null; subdomain?: string | null } | null; rootDomain: string | null }>("/api/reseller/branding"),
+  });
+  const brand = brandQuery.data?.data;
+  const root = brandQuery.data?.rootDomain;
+  const publicUrl = brand?.domain
+    ? `https://${brand.domain}`
+    : brand?.subdomain && root
+      ? `https://${brand.subdomain}.${root}`
+      : null;
+
   return (
     <>
       <AdminPageHeader
@@ -52,7 +67,7 @@ export function CmsSectionsOverview({ basePath = "/admin/cms" }: { basePath?: st
         description="Edit the public homepage and the blog. Saved changes go live on the website immediately."
         action={
           <a
-            href="/"
+            href={publicUrl || "/"}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-50 hover:text-slate-900 sm:min-h-0"

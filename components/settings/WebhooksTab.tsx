@@ -99,7 +99,10 @@ function ApiKeySection() {
 
   const { data } = useQuery<{ hasKey: boolean; maskedKey: string | null; planAllows: boolean }>({
     queryKey: ["webhooks-apikey"],
-    queryFn: () => fetch("/api/webhooks/apikey").then((r) => r.json()),
+    queryFn: async () => {
+      const json = await fetch("/api/webhooks/apikey").then((r) => r.json());
+      return (json?.data ?? json) as { hasKey: boolean; maskedKey: string | null; planAllows: boolean };
+    },
   });
 
   const generate = useMutation({
@@ -189,6 +192,7 @@ function ApiKeySection() {
         </p>
       )}
 
+      {data?.planAllows !== false && (
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           onClick={() => generate.mutate()}
@@ -210,6 +214,7 @@ function ApiKeySection() {
           </button>
         )}
       </div>
+      )}
       </div>
     </Card>
   );
