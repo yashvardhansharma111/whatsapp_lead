@@ -94,9 +94,15 @@ export function AdminSidebar({
     ...g,
     items: permissions ? g.items.filter((i) => permissions.includes(i.need)) : g.items,
   })).filter((g) => g.items.length > 0);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // Open for the page it was opened on. A link then closes the drawer because the
+  // path changed, after the navigation has started. Closing inside the click
+  // unmounted the link before the browser could follow it, so the first tap did
+  // nothing and the second one worked.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const mobileOpen = openedOn === pathname;
+  const setMobileOpen = (next: boolean) => setOpenedOn(next ? pathname : null);
 
-  const nav = (
+  const renderNav = () => (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
         <BrandMark
@@ -134,7 +140,7 @@ export function AdminSidebar({
                   <Link
                     key={href}
                     href={href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => { if (active) setMobileOpen(false); }}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",
@@ -186,7 +192,7 @@ export function AdminSidebar({
 
       {/* Desktop rail */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-        {nav}
+        {renderNav()}
       </aside>
 
       {/* Mobile drawer */}
@@ -198,7 +204,7 @@ export function AdminSidebar({
             aria-hidden
           />
           <aside className="relative flex h-full w-64 flex-col border-r border-slate-200 bg-white shadow-xl">
-            {nav}
+            {renderNav()}
           </aside>
         </div>
       )}

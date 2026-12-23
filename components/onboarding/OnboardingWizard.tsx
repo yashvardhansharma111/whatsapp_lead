@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Bot, CheckCircle2, MessageSquare, Rocket, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useOnboarding } from "@/hooks/useOnboarding";
 
 const STORAGE_KEY = (tenantId: string) => `onboarded_v1_${tenantId}`;
 
@@ -69,6 +70,7 @@ const STEP_INFO: Record<Step, { icon: React.ComponentType<{className?: string}>;
 
 export function OnboardingWizard({ tenantId, tenantName }: { tenantId: string; tenantName?: string | null }) {
   const { visible, dismiss } = useOnboardingVisible(tenantId);
+  const { data: progress, isLoading: progressLoading } = useOnboarding();
   const [step, setStep] = useState<Step>("welcome");
   const [aiEnabled, setAiEnabled] = useState(false);
   const [autoReply, setAutoReply] = useState(false);
@@ -89,7 +91,10 @@ export function OnboardingWizard({ tenantId, tenantName }: { tenantId: string; t
     },
   });
 
-  if (!visible) return null;
+  // The dashboard mounts this wizard, not OnboardingGate. An account that already
+  // connected WhatsApp, or finished setup, has nothing left for the welcome dialog
+  // to do. Waiting on the check avoids flashing it and then snatching it away.
+  if (!visible || progressLoading || progress?.completed || progress?.steps.whatsapp) return null;
 
   const currentIndex = STEPS.indexOf(step);
   const { icon: Icon, title, description } = STEP_INFO[step];

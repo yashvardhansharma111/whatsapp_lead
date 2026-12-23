@@ -153,7 +153,10 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
       }))
     : NAV;
 
-  const nav = (
+  // Two copies, not one element shared by the rail and the drawer. Sharing it
+  // meant opening the drawer stole the rail's links, and closing on click
+  // destroyed the link before the navigation ran.
+  const renderNav = () => (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
         <BrandMark
@@ -197,7 +200,7 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
                   <Link
                     key={href}
                     href={href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => { if (active) setMobileOpen(false); }}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
@@ -269,7 +272,7 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
       {/* The button that opens this lives in the top bar — see MobileNav.tsx for why
           it cannot float over the page. */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/70 bg-white lg:flex">
-        {nav}
+        {renderNav()}
       </aside>
 
       {mobileOpen && (
@@ -279,7 +282,7 @@ export function Sidebar({ user, brand }: { user: SidebarUser; brand: SidebarBran
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
-          <aside className="relative flex h-full w-64 flex-col bg-white shadow-xl">{nav}</aside>
+          <aside className="relative flex h-full w-64 flex-col bg-white shadow-xl">{renderNav()}</aside>
         </div>
       )}
     </>
