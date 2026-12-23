@@ -242,6 +242,9 @@ export default auth((req) => {
   // becomes domain/site.
   if (pathname === "/site" || pathname.startsWith("/site/")) {
     if (!whiteLabelHost) return NextResponse.redirect(here("/"));
+    // The homepage rewrite lands here with this header. Redirecting it would
+    // send the visitor back to "/" and the two rules would chase each other.
+    if (req.headers.get("x-brand-internal") === "1") return NextResponse.next();
     if (pathname === "/site/terms") return NextResponse.redirect(here("/terms"));
     if (pathname === "/site/privacy") return NextResponse.redirect(here("/privacy-policy"));
     return NextResponse.redirect(here("/"));
@@ -252,12 +255,17 @@ export default auth((req) => {
     // it serves that brand's own site (app/(brand)/site, branded by lib/branding.ts)
     // instead of the platform's marketing pages.
     if (whiteLabelHost) {
+      const internal = (path: string) => {
+        const headers = new Headers(req.headers);
+        headers.set("x-brand-internal", "1");
+        return NextResponse.rewrite(here(path), { request: { headers } });
+      };
       if (pathname === "/") {
         if (isLoggedIn) return NextResponse.redirect(here(homeFor(session?.user)));
-        return NextResponse.rewrite(here("/site"));
+        return internal("/site");
       }
-      if (pathname === "/terms") return NextResponse.rewrite(here("/site/terms"));
-      if (pathname === "/privacy-policy") return NextResponse.rewrite(here("/site/privacy"));
+      if (pathname === "/terms") return internal("/site/terms");
+      if (pathname === "/privacy-policy") return internal("/site/privacy");
       const home = here("/");
       if (pathname === "/pricing") home.hash = "pricing";
       return NextResponse.redirect(home);
