@@ -614,7 +614,7 @@ function TicketsTab({ conversation }: { conversation: InboxConversation }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subject: `Escalated: ${contactName(conversation.contact)}`,
+          subject: `Escalated: ${contactName(conversation)}`,
           conversationId: conversation.id,
         }),
       });

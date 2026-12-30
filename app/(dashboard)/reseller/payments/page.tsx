@@ -33,7 +33,7 @@ export default function ResellerPaymentsPage() {
       />
       <GatewaySettings
         endpoint="/api/reseller/payments/gateways"
-        noneActive="Your clients cannot pay online until you connect and switch on at least one gateway."
+        noneActive="Your clients cannot pay online until you connect a gateway and switch it on."
       />
       <Card className="space-y-1.5 p-4 text-sm text-slate-600 sm:p-5">
         <p className="font-semibold text-slate-900">What happens to the money</p>

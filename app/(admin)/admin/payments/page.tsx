@@ -14,7 +14,7 @@ export default function AdminPaymentsPage() {
       />
       <GatewaySettings
         endpoint="/api/admin/payment-gateways"
-        noneActive="Nobody can pay online until you connect and switch on at least one gateway."
+        noneActive="Nobody can pay online until you connect a gateway and switch it on."
       />
     </>
   );

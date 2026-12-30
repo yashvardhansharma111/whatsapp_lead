@@ -4,7 +4,7 @@
  * Revenue analytics (SUPER_ADMIN).
  *
  * Data: GET /api/admin/revenue. Everything on this page is real — contracted MRR from
- * plan prices on live subscriptions, and transactions from Stripe. When the endpoint
+ * plan prices on live subscriptions, and payments made to the platform's gateways. When the endpoint
  * fails the page says so and shows nothing: a placeholder dataset here once meant an
  * outage looked like ₹3.8L of revenue and six invented customers.
  */
@@ -53,7 +53,6 @@ import {
   tdClass,
   thClass,
   tooltipStyle,
-  type AdminTone,
 } from "@/components/admin/ui";
 import { cn, formatCompact, formatCurrency, formatDate } from "@/lib/utils";
 
@@ -62,15 +61,14 @@ import { cn, formatCompact, formatCurrency, formatDate } from "@/lib/utils";
 type Range = "3m" | "6m" | "12m";
 
 type Gateway = "RAZORPAY" | "STRIPE";
-type TxStatus = "PAID" | "PENDING" | "FAILED";
 
 interface Transaction {
   id: string;
   tenant: string;
-  plan: string;
+  plan: string | null;
+  purpose: string;
   amount: number;
   gateway: Gateway;
-  status: TxStatus;
   date: string;
 }
 
@@ -82,14 +80,11 @@ interface RevenueData {
   trend: { month: string; mrr: number }[];
   byPlan: { month: string; starter: number; growth: number; enterprise: number }[];
   transactions: Transaction[];
-  failed: Transaction[];
-  /** Whether Stripe could be read. Absent on responses from before this was reported. */
-  collected?: {
-    available: boolean;
-    unavailableReason: string | null;
-    totalTransactions: number;
-  };
+  totalTransactions: number;
 }
+
+/** Payments that are not for a plan. */
+const PURPOSE_LABEL: Record<string, string> = { wallet_topup: "Wallet top-up", ai_credits: "AI credits" };
 
 function useRevenue(range: Range) {
   return useQuery<RevenueData>({
@@ -103,12 +98,6 @@ function useRevenue(range: Range) {
     retry: false,
   });
 }
-
-const STATUS_TONE: Record<TxStatus, AdminTone> = {
-  PAID: "emerald",
-  PENDING: "amber",
-  FAILED: "rose",
-};
 
 const RANGES: { value: Range; label: string }[] = [
   { value: "3m", label: "3 months" },
@@ -266,10 +255,6 @@ export default function AdminRevenuePage() {
   const trend = (rev?.trend ?? []).slice(n);
   const byPlan = (rev?.byPlan ?? []).slice(n);
   const transactions = rev?.transactions ?? [];
-  const failed = rev?.failed ?? [];
-  const collected = rev?.collected;
-  // Stripe is the source for transactions; distinguish "none happened" from "could not ask".
-  const stripeUnavailable = collected?.available === false;
 
   return (
     <>
@@ -375,9 +360,9 @@ export default function AdminRevenuePage() {
         </div>
       </AdminPanel>
 
-      {/* Revenue by plan + failed payments */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <AdminPanel title="Revenue by plan" subtitle="Which plans the money comes from, month by month" className="lg:col-span-2">
+      {/* Revenue by plan */}
+      <div className="mt-6">
+        <AdminPanel title="Revenue by plan" subtitle="Which plans the money comes from, month by month">
           <div className="h-60 sm:h-72">
             {isLoading ? (
               <AdminSkeleton className="h-full w-full" />
@@ -404,66 +389,12 @@ export default function AdminRevenuePage() {
             )}
           </div>
         </AdminPanel>
-
-        <AdminPanel
-          title="Payments that failed"
-          subtitle="Worth chasing — the customer was charged nothing"
-          action={
-            <AdminBadge tone={failed.length > 0 ? "rose" : "emerald"}>
-              {failed.length} open
-            </AdminBadge>
-          }
-        >
-          {isLoading ? (
-            <AdminSkeletonRows rows={3} />
-          ) : failed.length === 0 ? (
-            <AdminEmptyState
-              icon={AlertCircle}
-              title={stripeUnavailable ? "Payment data unavailable" : "All payments settled"}
-              description={
-                stripeUnavailable
-                  ? (collected?.unavailableReason ?? "Stripe could not be queried.")
-                  : "No failed charges in this period."
-              }
-            />
-          ) : (
-            <ul className="space-y-3">
-              {failed.map((f) => (
-                <li
-                  key={f.id}
-                  className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{f.tenant}</p>
-                      <p className="mt-0.5 truncate text-xs text-slate-500">
-                        {f.plan} · {formatDate(f.date)}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold text-rose-700">
-                      {formatCurrency(f.amount)}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <AdminBadge tone={f.gateway === "STRIPE" ? "sky" : "violet"}>
-                      {f.gateway === "STRIPE" ? "Stripe" : "Razorpay"}
-                    </AdminBadge>
-                    <AdminButton size="sm" variant="secondary">
-                      <RefreshCcw className="h-3.5 w-3.5" />
-                      Retry charge
-                    </AdminButton>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </AdminPanel>
       </div>
 
       {/* Transactions */}
       <AdminPanel
         title="Recent payments"
-        subtitle="The latest subscription charges"
+        subtitle="Money paid into the platform's own gateways. Payments to white-label resellers are not included."
         className="mt-6"
         bodyClassName="p-0"
       >
@@ -473,24 +404,18 @@ export default function AdminRevenuePage() {
           </div>
         ) : transactions.length === 0 ? (
           <AdminEmptyState
-            icon={stripeUnavailable ? AlertCircle : CreditCard}
-            title={stripeUnavailable ? "Transactions unavailable" : "No transactions"}
-            description={
-              stripeUnavailable
-                ? (collected?.unavailableReason ??
-                  "Stripe could not be queried, so payments cannot be shown. This is not the same as no revenue.")
-                : "Stripe returned no charges for this period."
-            }
+            icon={CreditCard}
+            title="No payments yet"
+            description="Each online payment appears here once a gateway is connected under Payment gateways."
           />
         ) : (
           <AdminTable>
             <thead className="border-b border-slate-200 bg-[#FAFAFA]">
               <tr>
                 <th className={thClass}>Customer</th>
-                <th className={thClass}>Plan</th>
+                <th className={thClass}>For</th>
                 <th className={thClass}>Amount</th>
                 <th className={thClass}>Paid with</th>
-                <th className={thClass}>Status</th>
                 <th className={thClass}>Date</th>
               </tr>
             </thead>
@@ -498,19 +423,13 @@ export default function AdminRevenuePage() {
               {transactions.map((t) => (
                 <tr key={t.id} className="transition hover:bg-slate-50">
                   <td className={cn(tdClass, "font-medium text-slate-900")}>{t.tenant}</td>
-                  <td className={tdClass}>{t.plan}</td>
+                  <td className={tdClass}>{PURPOSE_LABEL[t.purpose] ?? t.plan ?? "Plan"}</td>
                   <td className={cn(tdClass, "font-semibold text-slate-900")}>
                     {formatCurrency(t.amount)}
                   </td>
                   <td className={tdClass}>
                     <AdminBadge tone={t.gateway === "STRIPE" ? "sky" : "violet"}>
                       {t.gateway === "STRIPE" ? "Stripe" : "Razorpay"}
-                    </AdminBadge>
-                  </td>
-                  <td className={tdClass}>
-                    <AdminBadge tone={STATUS_TONE[t.status]}>
-                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                      {t.status.charAt(0) + t.status.slice(1).toLowerCase()}
                     </AdminBadge>
                   </td>
                   <td className={cn(tdClass, "text-slate-500")}>{formatDate(t.date)}</td>

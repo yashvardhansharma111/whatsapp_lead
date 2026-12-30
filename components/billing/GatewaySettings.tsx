@@ -52,6 +52,9 @@ export function GatewaySettings({ endpoint, noneActive }: { endpoint: string; no
       {!data.some((g) => g.isActive) && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{noneActive}</p>
       )}
+      <p className="text-sm text-slate-500">
+        Only one gateway is on at a time. Connecting or switching on one switches the other off; its keys stay saved.
+      </p>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         {data.map((g) => <GatewayCard key={g.provider} gateway={g} url={`${endpoint}/${g.provider}`} queryKey={queryKey} />)}
       </div>
@@ -80,7 +83,7 @@ function GatewayCard({ gateway: g, url, queryKey }: { gateway: Gateway; url: str
   });
   const toggle = useMutation({
     mutationFn: (isActive: boolean) => api(url, { method: "PUT", json: { isActive } }),
-    onSuccess: refresh,
+    onSuccess: (_, on) => { refresh(); showToast(on ? `${name} is on. Customers now pay with it.` : `${name} is off.`, "success"); },
     onError,
   });
   const remove = useMutation({

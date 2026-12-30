@@ -169,7 +169,7 @@ export function TenantWhatsAppPanel({ tenantId }: { tenantId: string }) {
                             {n.conversations.toLocaleString()} chats · last message{" "}
                             {n.lastMessageAt ? timeAgo(n.lastMessageAt) : "never"}
                           </div>
-                          {n.codeVerificationStatus && <div>Verification: {n.codeVerificationStatus.toLowerCase().replace(/_/g, " ")}</div>}
+                          {n.codeVerificationStatus && n.codeVerificationStatus !== "EXPIRED" && <div>Verification: {n.codeVerificationStatus.toLowerCase().replace(/_/g, " ")}</div>}
                           <div className="sm:col-span-2">
                             <TokenState number={n} tenantId={tenantId} onError={(text) => setNotice({ tone: "error", text })} />
                           </div>

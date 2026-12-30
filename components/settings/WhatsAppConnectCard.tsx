@@ -221,8 +221,6 @@ function verificationLabel(status: string | null): string {
       return "Verified";
     case "NOT_VERIFIED":
       return "Not verified";
-    case "EXPIRED":
-      return "Expired — verify the number again in WhatsApp Manager";
     case "UNKNOWN":
       return "Not reported";
     default:
@@ -275,10 +273,8 @@ function IntegrationCard({
   const quality = ratingOrNone(health?.qualityRating ?? integration.qualityRating);
   const verification = health?.status ?? integration.codeVerificationStatus;
   const healthError = health?.error ?? null;
-  // Quality and verification are two different answers from Meta. A green quality
-  // rating only means people are not blocking the number. An expired verification
-  // still has to be renewed in WhatsApp Manager, so the summary must not look healthy.
-  const verificationProblem = ["EXPIRED", "NOT_VERIFIED"].includes((verification ?? "").toUpperCase());
+  const verificationState = (verification ?? "").toUpperCase();
+  const notVerified = verificationState === "NOT_VERIFIED";
 
   return (
     <div
@@ -332,12 +328,12 @@ function IntegrationCard({
                   <span
                     className={cn(
                       "h-1.5 w-1.5 shrink-0 rounded-full",
-                      healthError ? "bg-rose-500" : verificationProblem ? "bg-amber-500" : qualityDot(quality),
+                      healthError ? "bg-rose-500" : notVerified ? "bg-amber-500" : qualityDot(quality),
                     )}
                     aria-hidden
                   />
-                  <span className={cn("truncate", verificationProblem && "text-amber-700")}>
-                    {healthError ?? (verificationProblem ? "verification expired" : quality ? quality.toLowerCase() : "no rating yet")}
+                  <span className={cn("truncate", notVerified && "text-amber-700")}>
+                    {healthError ?? (notVerified ? "not verified" : quality ? quality.toLowerCase() : "no rating yet")}
                   </span>
                 </span>
               </>
@@ -464,7 +460,9 @@ function IntegrationCard({
                 {quality ? titleCase(quality) : "—"}
               </dd>
             </div>
-            <DetailRow label="Verification" value={verificationLabel(verification)} />
+            {/* EXPIRED is about the one-time code used when the number was added. A connected
+                number keeps sending and receiving, so showing it only reads as a fault. */}
+            {verificationState !== "EXPIRED" && <DetailRow label="Verification" value={verificationLabel(verification)} />}
             <DetailRow label="Connected" value={new Date(integration.createdAt).toLocaleDateString()} />
           </dl>
 

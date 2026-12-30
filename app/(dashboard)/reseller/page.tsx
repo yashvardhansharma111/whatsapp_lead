@@ -88,7 +88,7 @@ export default function ResellerOverviewPage() {
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Businesses that sign up with this link become your clients
-            {data.account?.commissionRate ? ` and earn you ${data.account.commissionRate}% of what they pay` : ""}.
+            {wl ? " and pay you directly" : data.account?.commissionRate ? ` and earn you ${data.account.commissionRate}% of what they pay` : ""}.
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <code className="min-w-0 flex-1 truncate rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-inset ring-slate-200">

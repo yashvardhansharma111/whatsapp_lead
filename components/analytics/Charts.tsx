@@ -100,7 +100,6 @@ export interface AgentRow {
   agent: string;
   avatar?: string | null;
   conversations: number;
-  avgResponseTime: number;
   resolved: number;
 }
 
@@ -402,12 +401,6 @@ export function CampaignPerformanceChart({
 
 // ─── 5. Agent performance table ───────────────────────────────────────────────
 
-function fmtMinutes(mins?: number | null) {
-  if (mins == null || !Number.isFinite(mins)) return "—";
-  if (mins < 60) return `${Math.round(mins)}m`;
-  return `${(mins / 60).toFixed(1)}h`;
-}
-
 export function AgentPerformanceTable({
   data,
   loading,
@@ -447,7 +440,6 @@ export function AgentPerformanceTable({
               <tr className="border-b border-slate-100 text-left text-xs font-medium text-slate-500">
                 <th className="px-5 py-2.5 font-medium">Agent</th>
                 <th className="px-5 py-2.5 text-right font-medium">Conversations</th>
-                <th className="px-5 py-2.5 text-right font-medium">Avg Response</th>
                 <th className="px-5 py-2.5 text-right font-medium">Resolved</th>
                 <th className="w-48 px-5 py-2.5 font-medium">Resolution Rate</th>
               </tr>
@@ -468,9 +460,6 @@ export function AgentPerformanceTable({
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-slate-600">
                       {r.conversations}
-                    </td>
-                    <td className="px-5 py-3 text-right tabular-nums text-slate-600">
-                      {fmtMinutes(r.avgResponseTime)}
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-slate-600">
                       {r.resolved}
