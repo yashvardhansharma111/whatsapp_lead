@@ -32,11 +32,11 @@ const money = (minor: number, currency = "inr") =>
 
 export default function AdminCommissionsPage() {
   const qc = useQueryClient();
-  const [status, setStatus] = useState("PENDING");
+  const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [reopenConfirm, setReopenConfirm] = useState<Row | null>(null);
+  const [confirm, setConfirm] = useState<Row | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "commissions", status, page, pageSize],
@@ -69,11 +69,11 @@ export default function AdminCommissionsPage() {
     <>
       <AdminPageHeader
         title="Reseller commissions"
-        description={`Pending ${money(totals.PENDING ?? 0)} · Paid ${money(totals.PAID ?? 0)} · Cancelled ${money(totals.CANCELLED ?? 0)}`}
+        description={`Added to wallets ${money(totals.PAID ?? 0)} · Cancelled ${money(totals.CANCELLED ?? 0)}`}
         action={
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className={cn(adminSelectClass, "w-40")} aria-label="Filter by status">
             <option value="PENDING">Pending</option>
-            <option value="PAID">Paid</option>
+            <option value="PAID">In wallet</option>
             <option value="CANCELLED">Cancelled</option>
             <option value="">All</option>
           </select>
@@ -87,7 +87,7 @@ export default function AdminCommissionsPage() {
           <a href="/tenants" className="font-medium underline underline-offset-2 hover:text-blue-900">
             Open a reseller&apos;s profile in Customers
           </a>{" "}
-          → Account hierarchy → set their commission % (e.g. 20%). Records appear here automatically each time one of their clients pays.
+          → Account hierarchy → set their commission % (e.g. 20%). Each time one of their clients pays, the commission goes straight into the reseller&apos;s wallet, and they ask for it under Withdrawals.
         </span>
       </div>
 
@@ -121,18 +121,18 @@ export default function AdminCommissionsPage() {
                 </td>
                 <td className={cn(tdClass, "font-medium")}>{money(r.amountMinor, r.currency)} <span className="text-xs text-slate-400">({r.rate}%)</span></td>
                 <td className={tdClass}>
-                  <AdminBadge tone={r.status === "PAID" ? "emerald" : r.status === "PENDING" ? "amber" : "slate"}>{r.status}</AdminBadge>
+                  <AdminBadge tone={r.status === "PAID" ? "emerald" : r.status === "PENDING" ? "amber" : "slate"}>{r.status === "PAID" ? "IN WALLET" : r.status}</AdminBadge>
                   {r.paidAt && <span className="ml-1 text-[11px] text-slate-400">{formatDate(r.paidAt)}</span>}
                 </td>
                 <td className={cn(tdClass, "text-right")}>
                   {r.status === "PENDING" && (
                     <span className="inline-flex gap-1">
-                      <AdminButton size="sm" disabled={pendingId === r.id} onClick={() => mark.mutate({ id: r.id, status: "PAID" })}>Mark paid</AdminButton>
+                      <AdminButton size="sm" disabled={pendingId === r.id} onClick={() => mark.mutate({ id: r.id, status: "PAID" })}>Add to wallet</AdminButton>
                       <AdminButton size="sm" variant="ghost" disabled={pendingId === r.id} onClick={() => mark.mutate({ id: r.id, status: "CANCELLED" })}>Cancel</AdminButton>
                     </span>
                   )}
                   {r.status !== "PENDING" && (
-                    <AdminButton size="sm" variant="ghost" disabled={pendingId === r.id} onClick={() => setReopenConfirm(r)}>Reopen</AdminButton>
+                    <AdminButton size="sm" variant="ghost" disabled={pendingId === r.id} onClick={() => setConfirm(r)}>{r.status === "PAID" ? "Cancel" : "Restore"}</AdminButton>
                   )}
                 </td>
               </tr>
@@ -151,28 +151,30 @@ export default function AdminCommissionsPage() {
         />
       )}
 
-      {reopenConfirm && (
+      {confirm && (
         <Modal
           open
-          onClose={() => setReopenConfirm(null)}
-          title="Reopen commission?"
-          description={`This will move the ${reopenConfirm.status === "PAID" ? "paid" : "cancelled"} commission back to Pending.`}
+          onClose={() => setConfirm(null)}
+          title={confirm.status === "PAID" ? "Cancel this commission?" : "Restore this commission?"}
+          description={confirm.status === "PAID"
+            ? `${money(confirm.amountMinor)} is taken back from ${confirm.reseller.name}'s wallet. Use this when the client was refunded.`
+            : `${money(confirm.amountMinor)} is added to ${confirm.reseller.name}'s wallet again.`}
         >
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
-              onClick={() => setReopenConfirm(null)}
+              onClick={() => setConfirm(null)}
               className="min-h-10 rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 sm:min-h-0"
             >
-              Cancel
+              Go back
             </button>
             <button
               onClick={() => {
-                mark.mutate({ id: reopenConfirm.id, status: "PENDING" });
-                setReopenConfirm(null);
+                mark.mutate({ id: confirm.id, status: confirm.status === "PAID" ? "CANCELLED" : "PAID" });
+                setConfirm(null);
               }}
               className="min-h-10 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-700 sm:min-h-0"
             >
-              Reopen
+              {confirm.status === "PAID" ? "Cancel commission" : "Restore"}
             </button>
           </div>
         </Modal>

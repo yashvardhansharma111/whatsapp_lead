@@ -1,44 +1,24 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, Sparkles, ArrowLeft } from "lucide-react";
 import { Badge, Button, Card, PageHeader, Skeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useBrand } from "@/components/BrandProvider";
+import { PaymentMethodPicker, PaymentReturn, payOrder, usePaymentMethod, type PaymentOrder } from "@/components/billing/pay";
 import {
   fetchPlanChangeQuote,
   useBillingPlans,
   useCheckout,
   useChangePlan,
   useRenewSubscription,
-  useVerifyPayment,
   QuoteRefusalError,
   type PlanChangeQuote,
   type PlanDTO,
-  type RazorpayOrderData,
 } from "@/hooks/useBilling";
-
-declare global {
-  interface Window {
-    Razorpay: new (options: Record<string, unknown>) => { open(): void };
-  }
-}
-
-function loadRazorpayScript(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (typeof window !== "undefined" && window.Razorpay) {
-      resolve();
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Razorpay checkout"));
-    document.head.appendChild(script);
-  });
-}
 
 export default function PlansPage() {
   const brand = useBrand();
@@ -46,7 +26,8 @@ export default function PlansPage() {
   const checkout = useCheckout();
   const change = useChangePlan();
   const renewSubscription = useRenewSubscription();
-  const verifyPayment = useVerifyPayment();
+  const queryClient = useQueryClient();
+  const { payWith, ...method } = usePaymentMethod();
   const { showToast } = useToast();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [quote, setQuote] = useState<PlanChangeQuote | null>(null);
@@ -56,53 +37,15 @@ export default function PlansPage() {
   const currentPlanId = data?.currentPlanId ?? null;
   const currentPlan = plans.find((p) => p.id === currentPlanId) ?? null;
 
-  /** Open the Razorpay checkout modal and verify the payment on success. */
-  const openRazorpayModal = useCallback(
-    (orderData: RazorpayOrderData, planId: string, renewal = false): Promise<boolean> => {
-      return new Promise(async (resolve, reject) => {
-        try {
-          await loadRazorpayScript();
-        } catch (e) {
-          reject(e);
-          return;
-        }
-
-        const rzp = new window.Razorpay({
-          key: orderData.keyId,
-          order_id: orderData.orderId,
-          amount: orderData.amount,
-          currency: orderData.currency,
-          name: brand.name,
-          description: orderData.planName,
-          theme: { color: brand.primaryColor },
-          handler: async (response: {
-            razorpay_payment_id: string;
-            razorpay_order_id: string;
-            razorpay_signature: string;
-          }) => {
-            try {
-              await verifyPayment.mutateAsync({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                planId,
-                planChangeId: orderData.planChangeId,
-                renewSubscription: renewal,
-              });
-              resolve(true);
-            } catch (e) {
-              reject(e);
-            }
-          },
-          modal: {
-            ondismiss: () => resolve(false),
-          },
-        });
-        rzp.open();
-      });
-    },
-    [verifyPayment, brand.name, brand.primaryColor],
-  );
+  /** Pay, then refresh what depends on the plan. False: the window was closed. */
+  const payFor = async (order: PaymentOrder, done: string) => {
+    const paid = await payOrder(order, brand);
+    if (!paid) return false;
+    queryClient.invalidateQueries({ queryKey: ["billing"] });
+    queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
+    showToast(done, "success");
+    return true;
+  };
 
   const choose = async (plan: PlanDTO) => {
     setBusyId(plan.id);
@@ -127,12 +70,9 @@ export default function PlansPage() {
       }
 
       // Full checkout: new subscription, trial upgrade, or free plan.
-      const res = await checkout.mutateAsync(plan.id);
-      if (res?.orderId) {
-        const paid = await openRazorpayModal(res as RazorpayOrderData, plan.id);
-        if (!paid) return;
-      }
-      showToast("Your plan is now active.", "success");
+      const res = await checkout.mutateAsync({ planId: plan.id, pay: payWith() });
+      if (res?.orderId) await payFor(res, "Your plan is now active.");
+      else showToast("Your plan is now active.", "success");
     } catch (e) {
       showToast((e as Error).message, "error");
     } finally {
@@ -143,9 +83,8 @@ export default function PlansPage() {
   const renew = async (plan: PlanDTO) => {
     setBusyId(plan.id);
     try {
-      const order = await renewSubscription.mutateAsync();
-      const paid = await openRazorpayModal(order as RazorpayOrderData, plan.id, true);
-      if (paid) showToast("Your plan was renewed. The new time is added after your current period.", "success");
+      const order = await renewSubscription.mutateAsync(payWith());
+      await payFor(order, "Your plan was renewed. The new time is added after your current period.");
     } catch (e) {
       showToast((e as Error).message, "error");
     } finally {
@@ -157,15 +96,9 @@ export default function PlansPage() {
     if (!quote) return;
     setConfirming(true);
     try {
-      const res = await change.mutateAsync(quote.targetPlan.id);
+      const res = await change.mutateAsync({ planId: quote.targetPlan.id, pay: payWith() });
       if (res?.orderId) {
-        const paid = await openRazorpayModal(
-          { ...(res as RazorpayOrderData), planChangeId: res.planChangeId },
-          quote.targetPlan.id,
-        );
-        if (!paid) return;
-        setQuote(null);
-        showToast(`You're now on ${quote.targetPlan.displayName}.`, "success");
+        if (await payFor(res, `You're now on ${quote.targetPlan.displayName}.`)) setQuote(null);
         return;
       }
       setQuote(null);
@@ -199,9 +132,12 @@ export default function PlansPage() {
 
       {data && !data.billingEnabled && (
         <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Payments are not configured on this deployment. Free plans can still be selected; paid checkout is disabled until Razorpay is connected.
+          {data.paymentsNote ?? "Online payment is not configured yet."} Free plans can still be selected.
         </div>
       )}
+
+      <PaymentReturn />
+      <PaymentMethodPicker {...method} className="mb-4" />
 
       {quote && (
         <Card className="mb-5 p-5">
@@ -298,10 +234,13 @@ export default function PlansPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isCurrent = plan.id === currentPlanId;
-            const canRenew = isCurrent && ["ACTIVE", "TRIALING"].includes(data?.status ?? "") && plan.priceMonthly > 0;
+            const canRebuy = isCurrent && Boolean(data?.lapsed) && plan.priceMonthly > 0;
+            const canRenew = isCurrent && !data?.lapsed && ["ACTIVE", "TRIALING"].includes(data?.status ?? "") && plan.priceMonthly > 0;
             const isDowngrade = currentPlan ? plan.priceMonthly < currentPlan.priceMonthly : false;
             const cta = canRenew
               ? "Renew early"
+              : canRebuy
+              ? "Renew plan"
               : isCurrent
               ? "Current plan"
               : plan.priceMonthly <= 0
@@ -353,7 +292,7 @@ export default function PlansPage() {
                 <Button
                   className="mt-5 h-10 w-full justify-center sm:h-9"
                   variant={isCurrent ? "secondary" : "primary"}
-                  disabled={(isCurrent && !canRenew) || busyId === plan.id || (plan.priceMonthly > 0 && !data?.billingEnabled)}
+                  disabled={(isCurrent && !canRenew && !canRebuy) || busyId === plan.id || (plan.priceMonthly > 0 && !data?.billingEnabled)}
                   onClick={() => canRenew ? renew(plan) : choose(plan)}
                 >
                   {busyId === plan.id ? "Working…" : cta}
@@ -384,7 +323,7 @@ function unlimited(n: number) {
 
 export function PlanComparisonTable({ plans }: { plans: PlanDTO[] }) {
   const rows = [
-    { label: "Price / month",     get: (p: PlanDTO) => `₹${(p.priceMonthly / 100).toFixed(0)}` },
+    { label: "Price / month",     get: (p: PlanDTO) => `${formatCurrency(p.priceMonthly)}` },
     { label: "Businesses",        get: (p: PlanDTO) => unlimited(p.maxBusinesses) },
     { label: "Agents",            get: (p: PlanDTO) => unlimited(p.maxAgents) },
     { label: "Contacts",          get: (p: PlanDTO) => unlimited(p.maxContacts) },

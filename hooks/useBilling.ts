@@ -1,5 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
+/** The gateway to pay with, and where the customer is, from usePaymentMethod(). */
+export interface PayWith { provider?: string; origin: string }
+
 export interface UsageMetric {
   label: string;
   used: number;
@@ -8,7 +11,7 @@ export interface UsageMetric {
 
 export function useRenewSubscription() {
   return useMutation({
-    mutationFn: () => post("/api/billing/renew"),
+    mutationFn: (pay: PayWith) => post("/api/billing/renew", pay),
   });
 }
 
@@ -50,15 +53,6 @@ export interface BillingSummary {
   }[];
 }
 
-export interface RazorpayOrderData {
-  orderId: string;
-  amount: number;
-  currency: string;
-  keyId: string;
-  planName: string;
-  planChangeId?: string;
-}
-
 export interface PlanDTO {
   id: string;
   name: string;
@@ -85,6 +79,10 @@ export interface PlansResponse {
   currentPlanId: string | null;
   status: string | null;
   billingEnabled: boolean;
+  /** Why paying is not possible, when it is not. */
+  paymentsNote: string | null;
+  /** The period is over, so the current plan can be bought again. */
+  lapsed: boolean;
 }
 
 export function useBilling() {
@@ -124,11 +122,11 @@ async function post(url: string, body?: unknown) {
   return json.data ?? json;
 }
 
-/** Start checkout (paid → returns Razorpay order; free → assigned directly). */
+/** Start checkout (paid → returns a payment order; free → assigned directly). */
 export function useCheckout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (planId: string) => post("/api/billing/checkout", { planId }),
+    mutationFn: ({ planId, pay }: { planId: string; pay: PayWith }) => post("/api/billing/checkout", { planId, ...pay }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["billing"] });
       queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
@@ -185,7 +183,7 @@ export async function fetchPlanChangeQuote(planId: string): Promise<PlanChangeQu
 export function useChangePlan() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (planId: string) => post("/api/billing/change", { planId }),
+    mutationFn: ({ planId, pay }: { planId: string; pay: PayWith }) => post("/api/billing/change", { planId, ...pay }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["billing"] });
       queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
@@ -210,25 +208,5 @@ export function useResumeSubscription() {
   return useMutation({
     mutationFn: () => post("/api/billing/resume"),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["billing"] }),
-  });
-}
-
-export interface VerifyPaymentInput {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-  planId: string;
-  planChangeId?: string;
-  renewSubscription?: boolean;
-}
-
-export function useVerifyPayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (data: VerifyPaymentInput) => post("/api/billing/verify-payment", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["billing"] });
-      queryClient.invalidateQueries({ queryKey: ["billing-plans"] });
-    },
   });
 }

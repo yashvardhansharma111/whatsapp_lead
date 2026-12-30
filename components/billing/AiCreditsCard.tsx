@@ -18,7 +18,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
-import { openRazorpay } from "./razorpayCheckout";
+import { useBrand } from "@/components/BrandProvider";
+import { HELD_MESSAGE, PaymentMethodPicker, payOrder, usePaymentMethod, type PaymentOrder } from "./pay";
 import { cn, formatCompact } from "@/lib/utils";
 
 interface AiCreditsData {
@@ -34,7 +35,6 @@ interface AiCreditsData {
   extra: number;
   /** Null on an unlimited plan, where there is no number to count down. */
   remaining: number | null;
-  hasRazorpay: boolean;
 }
 
 async function api<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -56,6 +56,8 @@ const rupees = (minor: number) =>
 export function AiCreditsCard() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const brand = useBrand();
+  const { payWith, note, ...method } = usePaymentMethod();
   const [buying, setBuying] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<AiCreditsData>({
@@ -65,35 +67,17 @@ export function AiCreditsCard() {
 
   const buy = useMutation({
     mutationFn: async (packId: string) => {
-      const order = await api<{
-        orderId: string; amount: number; currency: string; keyId: string; credits: number;
-      }>("/api/billing/ai-credits/order", { method: "POST", json: { packId } });
-
-      const paid = await openRazorpay({
-        keyId: order.keyId,
-        orderId: order.orderId,
-        amount: order.amount,
-        currency: order.currency,
-        name: "AI credits",
-        description: `${formatCompact(order.credits)} AI replies`,
+      const order = await api<PaymentOrder>("/api/billing/ai-credits/order", {
+        method: "POST",
+        json: { packId, ...payWith() },
       });
-      if (!paid) return null;
-
-      return api<{ credits?: number; remaining: number | null }>("/api/billing/ai-credits/order", {
-        method: "PUT",
-        json: paid,
-      });
+      return payOrder(order, brand);
     },
     onSuccess: (result) => {
       if (!result) return;
       queryClient.invalidateQueries({ queryKey: ["ai-credits"] });
       queryClient.invalidateQueries({ queryKey: ["billing"] });
-      showToast(
-        result.remaining == null
-          ? "Credits added."
-          : `Credits added. ${formatCompact(result.remaining)} AI replies available.`,
-        "success",
-      );
+      showToast(result.held ? HELD_MESSAGE : "Credits added.", "success");
     },
     onError: (e: Error) => showToast(e.message, "error"),
     onSettled: () => setBuying(null),
@@ -151,7 +135,8 @@ export function AiCreditsCard() {
         </p>
       </div>
 
-      {data.hasRazorpay ? (
+      <PaymentMethodPicker {...method} className="mt-4" />
+      {method.methods.length > 0 ? (
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           {data.packs.map((pack) => (
             <button
@@ -174,10 +159,7 @@ export function AiCreditsCard() {
           ))}
         </div>
       ) : (
-        <p className="mt-4 text-xs text-slate-500">
-          Online payment is not set up on this installation, so extra credits have to be
-          added by your provider.
-        </p>
+        note && <p className="mt-4 text-xs text-slate-500">{note}</p>
       )}
 
       <p className="mt-3 text-[11px] leading-relaxed text-slate-400">

@@ -7,6 +7,7 @@
 
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { ToastProvider } from "@/components/ui/toast";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { canUseAdminPanel } from "@/lib/adminAccess";
 import { getBrandForTenant } from "@/lib/branding";
@@ -36,7 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
       <main className="scrollbar-slim flex-1 overflow-y-auto bg-[#FAFAFA]">
         <div className="mx-auto max-w-[1400px] px-4 pb-12 pt-16 sm:px-6 lg:px-8 lg:pt-8">
-          {children}
+          <ToastProvider>{children}</ToastProvider>
         </div>
       </main>
     </div>

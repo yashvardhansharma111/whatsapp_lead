@@ -59,7 +59,7 @@ export default function ResellerOverviewPage() {
         }
       />
 
-      {smtp && !smtp.smtpHost && (
+      {wl && smtp && !smtp.smtpHost && (
         <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-inset ring-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p>
@@ -74,9 +74,9 @@ export default function ResellerOverviewPage() {
         <Tile label="On trial" value={data.clients.trialing} tone="sky" />
         <Tile label="Commission this month" value={money(data.commission.thisMonthMinor)} tone="emerald" />
         <Tile
-          label="Pending payout"
-          value={money(data.commission.pendingMinor)}
-          hint={`${money(data.commission.paidMinor)} paid to date`}
+          label="Commission earned"
+          value={money(data.commission.paidMinor)}
+          hint="Withdraw it under Commissions"
           tone="amber"
         />
       </div>

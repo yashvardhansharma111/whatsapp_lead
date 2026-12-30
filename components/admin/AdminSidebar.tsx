@@ -14,7 +14,7 @@ import {
   ScrollText,
   Tags,
   KeyRound,
-  Receipt,
+  Receipt, Banknote, Landmark,
   LogOut,
   Menu,
   X,
@@ -37,6 +37,9 @@ const NAV_GROUPS = [
       // "Pay commissions" is a permission an admin can be granted, and the screen it
       // names was linked from nowhere — so holding it reached nothing.
       { href: "/admin/commissions", label: "Commissions", icon: Receipt,    need: "platform.commissions.manage" },
+      { href: "/admin/withdrawals", label: "Withdrawals", icon: Banknote,   need: "platform.commissions.manage" },
+      // Super Admin only: no staff permission opens it.
+      { href: "/admin/payments",    label: "Payment gateways", icon: Landmark, need: "super-admin" },
     ],
   },
   {

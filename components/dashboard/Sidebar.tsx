@@ -79,6 +79,7 @@ const RESELLER_NAV = [
       { href: "/reseller/commissions", label: "Commissions", icon: IndianRupee, permission: "reseller.commissions.view" },
       { href: "/reseller/plans", label: "Plans", icon: CreditCard, permission: "reseller.plans.manage" },
       { href: "/billing", label: "Billing & Plan", icon: CreditCard, permission: "billing.manage" },
+      { href: "/reseller/payments", label: "Payments", icon: Wallet, permission: "whitelabel.manage", whiteLabelOnly: true },
       { href: "/reseller/branding", label: "Branding", icon: Palette, permission: "whitelabel.manage", whiteLabelOnly: true },
       { href: "/reseller/website", label: "Website", icon: LayoutTemplate, permission: "whitelabel.manage", whiteLabelOnly: true },
     ],

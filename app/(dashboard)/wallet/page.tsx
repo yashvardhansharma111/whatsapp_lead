@@ -1,13 +1,16 @@
 "use client";
 
-// Wallet: prepaid message credit. Balance, top-up (Razorpay), low-balance alert,
+// Wallet: prepaid message credit. Balance, top-up, low-balance alert,
 // this account's message prices, and the statement (with CSV download).
 
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Download, Loader2, Plus, Wallet } from "lucide-react";
 import { Badge, Button, Card, DEFAULT_PAGE_SIZE, EmptyState, PageHeader, Pagination, SkeletonRows } from "@/components/ui";
-import { openRazorpay } from "@/components/billing/razorpayCheckout";
+import { useBrand } from "@/components/BrandProvider";
+import {
+  HELD_MESSAGE, PROVIDER_LABEL, PaymentMethodPicker, PaymentReturn, payOrder, usePaymentMethod, type PaymentOrder,
+} from "@/components/billing/pay";
 import { api, money } from "@/components/reseller/shared";
 import type { RateSource } from "@/lib/billing/rates";
 import { cn, formatDate } from "@/lib/utils";
@@ -69,6 +72,8 @@ const TYPE_TONE: Record<string, string> = {
 
 export default function WalletPage() {
   const qc = useQueryClient();
+  const brand = useBrand();
+  const { payWith, ...method } = usePaymentMethod();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [amount, setAmount] = useState("1000");
@@ -84,24 +89,11 @@ export default function WalletPage() {
   const topUp = useMutation({
     mutationFn: async () => {
       const amountMinor = Math.round(Number(amount) * 100);
-      const order = await api<{ data: { orderId: string; amount: number; currency: string; keyId: string; brandName: string; brandColor: string } }>(
-        "/api/wallet/topup",
-        { method: "POST", json: { amountMinor } },
-      );
-      const paid = await openRazorpay({
-        keyId: order.data.keyId,
-        orderId: order.data.orderId,
-        amount: order.data.amount,
-        currency: order.data.currency,
-        name: order.data.brandName,
-        description: "Wallet top-up",
-        color: order.data.brandColor,
-      });
-      if (!paid) return null;
-      return api<{ data: { balanceMinor: number } }>("/api/wallet/topup", { method: "PUT", json: paid });
+      const order = await api<{ data: PaymentOrder }>("/api/wallet/topup", { method: "POST", json: { amountMinor, ...payWith() } });
+      return payOrder(order.data, brand);
     },
     onSuccess: (r) => {
-      if (r) setNotice({ ok: true, text: `Top-up successful. New balance ${money(r.data.balanceMinor)}.` });
+      if (r) setNotice({ ok: true, text: r.held ? HELD_MESSAGE : `${money(r.amountMinor)} added to your wallet.` });
       qc.invalidateQueries({ queryKey: ["wallet"] });
     },
     onError: (e: Error) => setNotice({ ok: false, text: e.message }),
@@ -121,6 +113,7 @@ export default function WalletPage() {
 
   return (
     <div className="space-y-5">
+      <PaymentReturn />
       <PageHeader
         title="Wallet"
         description="Prepaid credit for messages. Each priced WhatsApp message is charged when it's sent."
@@ -159,6 +152,7 @@ export default function WalletPage() {
           {w.canTopUp && (
             <div className="mt-5">
               <p className="mb-2 text-sm font-medium text-slate-700">Add credit</p>
+              <PaymentMethodPicker {...method} className="mb-3" />
               <div className="flex flex-wrap gap-2">
                 {PRESETS.map((p) => (
                   <button
@@ -191,7 +185,7 @@ export default function WalletPage() {
                   {topUp.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Top up
                 </Button>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Minimum ₹100. Paid securely through Razorpay.</p>
+              <p className="mt-1.5 text-xs text-slate-500">Minimum ₹100. Paid securely{method.provider && ` through ${PROVIDER_LABEL[method.provider]}`}.</p>
             </div>
           )}
         </Card>
@@ -302,6 +296,10 @@ const REASON_LABEL: Record<string, string> = {
   campaign_message: "Campaign messages",
   razorpay_payment: "Top-up (Razorpay)",
   stripe_session:   "Top-up (Stripe)",
+  stripe_payment:   "Top-up (Stripe)",
+  client_payment:   "Bought by your clients",
+  commission:       "Commission",
+  withdrawal:       "Withdrawals",
   white_label_fee:  "White-label fee",
   admin_adjustment: "Adjustment by admin",
   other:            "Other",
