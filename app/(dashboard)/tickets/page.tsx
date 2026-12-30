@@ -634,6 +634,87 @@ function NewTicketModal({ open, onClose }: { open: boolean; onClose: () => void 
 /** Stable empty list, so "no query" does not produce a new array each render. */
 const EMPTY_RESULTS: ContactOption[] = [];
 
+// ─── Comments ─────────────────────────────────────────────────────────────────
+
+type TicketComment = {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: { id: string; name: string; avatar?: string | null } | null;
+};
+
+/** What the team says to each other about a ticket. The customer never sees it. */
+function TicketComments({ ticketId }: { ticketId: string }) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [text, setText] = useState("");
+  const queryKey = ["ticket-comments", ticketId];
+
+  const { data: comments = [], isLoading, isError } = useQuery<TicketComment[]>({
+    queryKey,
+    queryFn: async () => {
+      const res = await fetch(`/api/tickets/${ticketId}/comments`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? "Couldn't load comments");
+      return json.data ?? [];
+    },
+  });
+
+  const add = useMutation({
+    mutationFn: async (body: string) => {
+      const res = await fetch(`/api/tickets/${ticketId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? "Couldn't add the comment");
+    },
+    onSuccess: () => {
+      setText("");
+      return queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (err: Error) => showToast(err.message, "error"),
+  });
+
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-medium text-slate-500">Comments (only your team sees these)</p>
+      {isLoading ? (
+        <SkeletonRows rows={1} />
+      ) : isError ? (
+        <p className="text-sm text-slate-500">Comments couldn&apos;t be loaded. Close the ticket and open it again.</p>
+      ) : comments.length > 0 && (
+        <ul className="mb-2 max-h-52 space-y-2 overflow-y-auto">
+          {comments.map((c) => (
+            <li key={c.id} className="rounded-lg bg-slate-50 px-3 py-2">
+              <p className="text-xs text-slate-500">
+                <span className="font-medium text-slate-700">{c.author?.name ?? "Former teammate"}</span>
+                {" · "}{formatDate(c.createdAt)}, {formatTime(c.createdAt)}
+              </p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-800">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <textarea
+        aria-label="Add a comment"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={2}
+        maxLength={5000}
+        placeholder="Add a comment…"
+        className={cn(inputClass, "resize-y")}
+      />
+      <div className="mt-2 flex justify-end">
+        <Button size="sm" variant="secondary" disabled={!text.trim() || add.isPending} onClick={() => add.mutate(text.trim())}>
+          {add.isPending ? "Adding…" : "Add comment"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Ticket detail modal ──────────────────────────────────────────────────────
 
 function TicketDetailModal({ ticket, onClose }: { ticket: TicketRow | null; onClose: () => void }) {
@@ -724,6 +805,8 @@ function TicketDetailModal({ ticket, onClose }: { ticket: TicketRow | null; onCl
             </div>
           )}
         </div>
+
+        {ticket && <TicketComments key={ticket.id} ticketId={ticket.id} />}
 
         <Field label="Change status" htmlFor="detail-status">
           <select

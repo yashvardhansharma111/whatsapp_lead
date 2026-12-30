@@ -66,7 +66,7 @@ interface Preview {
   }[];
 }
 
-const FIELDS: FieldKey[] = ["location", "tags", "status", "leadStage", "name", "company", "source", "email", "custom"];
+const FIELDS: FieldKey[] = ["location", "tags", "status", "leadStage", "name", "phone", "company", "source", "email", "custom"];
 
 const TEXT_OPS = [
   { value: "is",          label: "is any of" },
@@ -80,6 +80,8 @@ const TEXT_OPS = [
 
 const OPS: Record<FieldKey, { value: string; label: string }[]> = {
   name:     TEXT_OPS,
+  // Every contact has a number, so "is empty" would never match anyone.
+  phone:    TEXT_OPS.filter((o) => o.value !== "is_empty" && o.value !== "not_empty"),
   location: TEXT_OPS,
   company:  TEXT_OPS,
   source:   TEXT_OPS,
@@ -499,7 +501,7 @@ function RuleRow({
   onChange: (patch: Partial<DraftRule>) => void;
   onRemove: () => void;
 }) {
-  const isText = (TEXT_FIELDS as readonly string[]).includes(rule.field) || rule.field === "custom";
+  const isText = (TEXT_FIELDS as readonly string[]).includes(rule.field) || rule.field === "phone" || rule.field === "custom";
   const suggestions =
     rule.field === "location" ? options?.locations?.map((l) => l.value) : rule.field === "source" ? options?.sources : undefined;
 

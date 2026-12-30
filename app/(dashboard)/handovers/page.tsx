@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle, ArrowRight, Bot, Check, Clock, Inbox, Loader2, MessageSquare,
-  RotateCcw, UserCheck, Users,
+  Plus, RotateCcw, UserCheck, Users,
 } from "lucide-react";
 import { Badge, Button, Card, DEFAULT_PAGE_SIZE, EmptyState, PageHeader, Pagination, SkeletonRows } from "@/components/ui";
+import { NewTransferModal } from "@/components/handovers/NewTransferModal";
 import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
@@ -81,6 +82,7 @@ export default function HandoversPage() {
 
   const now = useNow();
   const [tab, setTab] = useState("OPEN");
+  const [creating, setCreating] = useState(false);
   const [departmentId, setDepartmentId] = useState("ALL");
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState(1);
@@ -137,14 +139,21 @@ export default function HandoversPage() {
         title="Transfers"
         description="Conversations the AI has passed to a person, and who has them."
         action={
-          data?.waiting ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-sm font-medium text-rose-700">
-              <AlertTriangle className="h-4 w-4" />
-              {data.waiting} waiting
-            </span>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {data?.waiting ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-sm font-medium text-rose-700">
+                <AlertTriangle className="h-4 w-4" />
+                {data.waiting} waiting
+              </span>
+            ) : null}
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" />
+              New transfer
+            </Button>
+          </div>
         }
       />
+      {creating && <NewTransferModal onClose={() => setCreating(false)} />}
 
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-2">

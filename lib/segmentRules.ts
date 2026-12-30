@@ -12,6 +12,11 @@ const TEXT_OP = z.enum(["is", "is_not", "contains", "starts_with", "ends_with", 
 
 export const segmentRuleSchema = z.discriminatedUnion("field", [
   z.object({ field: z.enum(TEXT_FIELDS), op: TEXT_OP, values: maybeValues }),
+  z.object({
+    field: z.literal("phone"),
+    op: z.enum(["is", "is_not", "contains", "starts_with", "ends_with"]),
+    values: values.refine((v) => v.every((n) => /\d/.test(n)), "Enter a phone number"),
+  }),
   z.object({ field: z.literal("tags"), op: z.enum(["any", "all", "none"]), values }),
   z.object({ field: z.literal("status"), op: z.literal("is"), values: z.array(z.enum(["active", "opted_out", "blacklisted"])).min(1).max(3) }),
   z.object({ field: z.literal("leadStage"), op: z.literal("any"), values }),
@@ -33,6 +38,7 @@ export type SegmentFilters = z.infer<typeof segmentFiltersSchema>;
 
 export const FIELD_LABEL: Record<SegmentRule["field"], string> = {
   name: "Name",
+  phone: "Phone number",
   location: "City / location",
   company: "Company",
   source: "Source",

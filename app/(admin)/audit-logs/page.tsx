@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ScrollText, Search } from "lucide-react";
+import { Download, Loader2, ScrollText, Search } from "lucide-react";
 import {
+  AdminButton,
   AdminEmptyState,
   AdminPageHeader,
   AdminPanel,
@@ -13,6 +14,7 @@ import {
   thClass,
 } from "@/components/admin/ui";
 import { DEFAULT_PAGE_SIZE, Pagination, inputClass } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { cn, formatDate, timeAgo } from "@/lib/utils";
 
 type LogEntry = {
@@ -59,12 +61,42 @@ export default function AuditLogsPage() {
 
   const logs = data?.data ?? [];
   const total = data?.total ?? 0;
+  const { showToast } = useToast();
+  const [exporting, setExporting] = useState(false);
+
+  /** The rows the search is showing, not just this page of them. */
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/admin/audit-logs/export${search ? `?q=${encodeURIComponent(search)}` : ""}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Couldn't export the audit log");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "audit-logs.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (e) {
+      showToast((e as Error).message, "error");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <>
       <AdminPageHeader
         title="Audit Logs"
         description="Every action across all workspaces, in chronological order."
+        action={
+          <AdminButton variant="secondary" onClick={() => void exportCsv()} disabled={exporting || total === 0}>
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {exporting ? "Exporting…" : "Export CSV"}
+          </AdminButton>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
