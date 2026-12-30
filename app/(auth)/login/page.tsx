@@ -42,6 +42,23 @@ export default function LoginPage() {
   );
 }
 
+// ─── Error text ────────────────────────────────────────────────────────────────
+
+/** "This account signs in at https://…" is only useful if the address can be followed. */
+function ErrorText({ text }: { text: string }) {
+  // The sentence ends in a full stop, which is not part of the address.
+  const site = text.match(/https:\/\/[a-z0-9.-]*[a-z0-9]/i)?.[0];
+  if (!site) return text;
+  const [before, after] = text.split(site);
+  return (
+    <>
+      {before}
+      <a href={`${site}/login`} className="break-all font-semibold underline hover:text-rose-900">{site}</a>
+      {after}
+    </>
+  );
+}
+
 // ─── Sign-in form ──────────────────────────────────────────────────────────────
 
 function SignInForm() {
@@ -120,7 +137,7 @@ function SignInForm() {
         <div role="alert" className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <div>
-            <p className="text-sm font-medium text-rose-700">{error}</p>
+            <p className="text-sm font-medium text-rose-700"><ErrorText text={error} /></p>
             {error.includes("verify") && (
               <button
                 type="button"
