@@ -122,10 +122,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         let res: Response;
         try {
           const tenantSlug = (credentials as any)?.tenantSlug;
-          const headers = (request as { headers?: { get?: (name: string) => string | null } & Record<string, string | undefined> } | undefined)?.headers;
-          const headerHost = (typeof headers?.get === "function"
-            ? headers.get("x-forwarded-host") || headers.get("host")
-            : headers?.["x-forwarded-host"] || headers?.host) || "";
+          const headers = (request as unknown as { headers?: { get?: (name: string) => string | null } } | undefined)?.headers;
+          const headerHost = headers?.get?.("x-forwarded-host") || headers?.get?.("host") || "";
           const host = String(headerHost).split(",")[0].trim();
           res = await fetch(loginUrl, {
             method:  "POST",
