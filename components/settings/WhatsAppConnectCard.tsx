@@ -275,6 +275,10 @@ function IntegrationCard({
   const quality = ratingOrNone(health?.qualityRating ?? integration.qualityRating);
   const verification = health?.status ?? integration.codeVerificationStatus;
   const healthError = health?.error ?? null;
+  // Quality and verification are two different answers from Meta. A green quality
+  // rating only means people are not blocking the number. An expired verification
+  // still has to be renewed in WhatsApp Manager, so the summary must not look healthy.
+  const verificationProblem = ["EXPIRED", "NOT_VERIFIED"].includes((verification ?? "").toUpperCase());
 
   return (
     <div
@@ -326,11 +330,14 @@ function IntegrationCard({
                 <span aria-hidden>·</span>
                 <span className={cn("flex min-w-0 items-center gap-1", healthError && "text-rose-600")}>
                   <span
-                    className={cn("h-1.5 w-1.5 shrink-0 rounded-full", healthError ? "bg-rose-500" : qualityDot(quality))}
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      healthError ? "bg-rose-500" : verificationProblem ? "bg-amber-500" : qualityDot(quality),
+                    )}
                     aria-hidden
                   />
-                  <span className="truncate">
-                    {healthError ?? (quality ? quality.toLowerCase() : "no rating yet")}
+                  <span className={cn("truncate", verificationProblem && "text-amber-700")}>
+                    {healthError ?? (verificationProblem ? "verification expired" : quality ? quality.toLowerCase() : "no rating yet")}
                   </span>
                 </span>
               </>

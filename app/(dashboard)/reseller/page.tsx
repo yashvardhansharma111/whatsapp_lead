@@ -5,7 +5,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Copy, Link2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Copy, Link2, ShieldCheck } from "lucide-react";
 import { Button, Card, PageHeader, SkeletonRows } from "@/components/ui";
 import { api, money, Tile } from "@/components/reseller/shared";
 
@@ -22,6 +22,10 @@ export default function ResellerOverviewPage() {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["reseller", "overview"],
     queryFn: async () => (await api<{ data: Overview }>("/api/reseller/overview")).data,
+  });
+  const { data: smtp } = useQuery({
+    queryKey: ["reseller", "smtp"],
+    queryFn: async () => (await api<{ data: { smtpHost?: string | null } }>("/api/reseller/smtp")).data,
   });
 
   async function copy(text: string) {
@@ -54,6 +58,16 @@ export default function ResellerOverviewPage() {
           )
         }
       />
+
+      {smtp && !smtp.smtpHost && (
+        <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-inset ring-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <p>
+            Outgoing email is not set up, so a new client will not get a welcome mail.
+            Add your mail server under Branding, then share the temporary password yourself until that is saved.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Clients" value={data.clients.total} hint={`${data.clients.active} active`} />

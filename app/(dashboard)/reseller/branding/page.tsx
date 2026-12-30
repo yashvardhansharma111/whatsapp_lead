@@ -296,7 +296,7 @@ export default function ResellerBrandingPage() {
                   />
                   <span className="max-w-[60%] shrink-0 truncate pr-3 text-sm text-slate-400 sm:max-w-none">.{rootDomain}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">Works straight away — no DNS needed.</p>
+                <p className="mt-1 text-xs text-slate-500">Saved for this brand. It opens once a wildcard record for *.{rootDomain} is published.</p>
               </Field>
             )}
             {text("domain", "Your own domain (optional)", { placeholder: "nehacomputers.com" })}

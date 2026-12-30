@@ -192,7 +192,7 @@ function ApiKeySection() {
         </p>
       )}
 
-      {data?.planAllows !== false && (
+      {data?.planAllows === true && (
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           onClick={() => generate.mutate()}

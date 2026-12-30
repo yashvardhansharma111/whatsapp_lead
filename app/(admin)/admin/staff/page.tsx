@@ -52,7 +52,7 @@ const PERMISSION_LABEL: Record<string, { title: string; detail: string }> = {
 
 const ROLES = ["ADMIN", "MANAGER", "MARKETING_USER", "AGENT"] as const;
 const ROLE_LABEL: Record<string, string> = {
-  ADMIN: "Admin", MANAGER: "Manager", MARKETING_USER: "Marketing", AGENT: "Agent",
+  SUPER_ADMIN: "Super Admin", ADMIN: "Admin", MANAGER: "Manager", MARKETING_USER: "Marketing", AGENT: "Agent",
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -124,11 +124,15 @@ export default function AdminStaffPage() {
                   <p className="truncate text-xs text-slate-500">
                     {s.email}
                     {" · "}
-                    {s.grantedCount > 0
-                      ? `${s.grantedCount} area${s.grantedCount === 1 ? "" : "s"} granted`
-                      : "role defaults only"}
+                    {s.role === "SUPER_ADMIN"
+                      ? "Full access. This account is not edited from here."
+                      : s.grantedCount > 0
+                        ? `${s.grantedCount} area${s.grantedCount === 1 ? "" : "s"} granted`
+                        : "role defaults only"}
                   </p>
                 </div>
+                {s.role !== "SUPER_ADMIN" && (
+                  <>
                 <AdminButton size="sm" variant="secondary" onClick={() => { setError(null); setEditing(s); }}>
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Access
@@ -142,6 +146,8 @@ export default function AdminStaffPage() {
                   <UserX className="h-3.5 w-3.5" />
                   {s.isActive ? "Deactivate" : "Reactivate"}
                 </AdminButton>
+                  </>
+                )}
               </li>
             ))}
           </ul>

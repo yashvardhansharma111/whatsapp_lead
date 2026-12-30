@@ -317,35 +317,35 @@ export default function AdminRevenuePage() {
             figure, which is the kind of number people plan around without knowing it was
             never measured. It is still in the export, where it says so. */}
         <StatTile
-          label="Monthly revenue"
+          label="Assigned plan prices"
           value={formatCurrency(rev?.mrr)}
           icon={IndianRupee}
           tone="violet"
-          deltaNote="from active subscriptions"
+          deltaNote="per month, not money received"
           loading={isLoading}
         />
         <StatTile
-          label="Yearly run rate"
+          label="Those prices × 12"
           value={formatCurrency(rev?.arr)}
           icon={CircleDollarSign}
           tone="emerald"
-          deltaNote="this month × 12"
+          deltaNote="the same prices over a year"
           loading={isLoading}
         />
         <StatTile
-          label="Average per customer"
+          label="Average plan price"
           value={formatCurrency(rev?.arpu)}
           icon={Users}
           tone="sky"
-          deltaNote="per month"
+          deltaNote="per customer, per month"
           loading={isLoading}
         />
       </div>
 
       {/* MRR trend */}
       <AdminPanel
-        title="Monthly revenue — last 12 months"
-        subtitle="What active subscriptions bring in each month"
+        title="Plan prices — last 12 months"
+        subtitle="The monthly price of the plans assigned in each month. This is not money received."
         className="mt-6"
         action={<TrendingUp className="h-4 w-4 text-[#0B6E4F]" />}
       >
