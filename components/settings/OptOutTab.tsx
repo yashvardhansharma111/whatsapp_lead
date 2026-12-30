@@ -161,7 +161,15 @@ function OptOutForm({ saved }: { saved: OptOutConfig }) {
       </SettingsCard>
 
       <div className="sticky bottom-0 -mx-1 flex justify-end border-t border-slate-200/70 bg-[#f6f7f9]/85 px-1 py-3 backdrop-blur-sm">
-        <Button onClick={() => save.mutate()} disabled={save.isPending}>
+        <Button
+          onClick={() => save.mutate()}
+          disabled={save.isPending || (
+            optOutKeywords.join("\n") === (saved.optOutKeywords ?? DEFAULT_OPT_OUT).join("\n") &&
+            optInKeywords.join("\n") === (saved.optInKeywords ?? DEFAULT_OPT_IN).join("\n") &&
+            optOutReply === (saved.optOutReply || DEFAULT_OUT_REPLY) &&
+            optInReply === (saved.optInReply || DEFAULT_IN_REPLY)
+          )}
+        >
           {save.isPending ? "Saving…" : "Save changes"}
         </Button>
       </div>

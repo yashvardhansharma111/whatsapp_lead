@@ -84,6 +84,9 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ path: s
       ...(upstream.headers.get("Content-Disposition")
         ? { "Content-Disposition": upstream.headers.get("Content-Disposition")! }
         : {}),
+      ...(upstream.headers.get("X-Row-Count")
+        ? { "X-Row-Count": upstream.headers.get("X-Row-Count")! }
+        : {}),
     },
   });
 }

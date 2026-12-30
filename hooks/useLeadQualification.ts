@@ -124,8 +124,11 @@ export async function downloadLeadsCsv(params: URLSearchParams): Promise<number>
     const body = await res.json().catch(() => ({})) as { error?: string };
     throw new Error(body.error ?? `The export failed (${res.status})`);
   }
-  const rows = Number(res.headers.get("x-row-count") ?? 0);
-  const blob = await res.blob();
+  const text = await res.text();
+  const headerCount = Number(res.headers.get("x-row-count") ?? 0);
+  const bodyRows = text.split(/\r?\n/).filter((line, index) => index > 0 && line.trim()).length;
+  const rows = headerCount || bodyRows;
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

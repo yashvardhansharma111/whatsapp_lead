@@ -26,7 +26,6 @@ import { cn } from "@/lib/utils";
 
 const STATUS_BY_TAB: Partial<Record<InboxTab, string>> = {
   open: "OPEN",
-  assigned: "ASSIGNED",
   resolved: "RESOLVED",
 };
 
@@ -83,6 +82,7 @@ function InboxPageInner() {
   // rows already loaded — correct on a quiet workspace, quietly wrong on a busy one.
   const filters = useMemo(() => ({
     ...(STATUS_BY_TAB[tab] ? { status: STATUS_BY_TAB[tab] } : {}),
+    ...(tab === "assigned" ? { hasAssignee: true } : {}),
     ...(tab === "ai" ? { hasAiReply: true } : {}),
     ...(numberId ? { whatsappIntegrationId: numberId } : {}),
     ...(debouncedSearch ? { search: debouncedSearch } : {}),

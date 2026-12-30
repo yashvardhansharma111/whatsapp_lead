@@ -134,7 +134,7 @@ export function ChatWindow({
     // The whole draft is the search term, so a space means the agent has moved on to writing a
     // real message that merely happens to start with a slash.
     if (term.includes(" ")) return [];
-    return quickReplies.filter((q) => q.shortcode.startsWith(term)).slice(0, 6);
+    return quickReplies.filter((q) => q.shortcode.toLowerCase().startsWith(term)).slice(0, 6);
   }, [draft, quickReplies]);
 
   const qrOpen = !qrDismissed && qrMatches.length > 0;
@@ -359,7 +359,11 @@ export function ChatWindow({
               error?: string;
               sources?: { name?: string }[];
             };
-            if (parsed.error) throw new Error(parsed.error);
+            if (parsed.error) {
+              setSendError(parsed.error);
+              setDraft("");
+              return;
+            }
             // Arrives on its own frame ahead of the first token, so the agent can
             // see what the draft is grounded in while it is still being written.
             if (parsed.sources) {
@@ -374,7 +378,7 @@ export function ChatWindow({
 
       inputRef.current?.focus();
     } catch (err) {
-      setDraft(err instanceof Error ? `⚠️ ${err.message}` : "⚠️ AI reply failed");
+      setSendError(err instanceof Error ? err.message : "AI reply failed");
     } finally {
       setIsAiGenerating(false);
     }
@@ -711,6 +715,7 @@ export function ChatWindow({
                     e.preventDefault();
                     applyQuickReply(reply);
                   }}
+                  onClick={() => applyQuickReply(reply)}
                   onMouseEnter={() => setQrIndex(index)}
                   className={cn(
                     "flex w-full flex-col gap-0.5 px-3 py-2 text-left",
@@ -758,7 +763,11 @@ export function ChatWindow({
                 setQrDismissed(true);
               }
             }}
-            onBlur={() => setQrDismissed(true)}
+            onBlur={() => {
+              // A click on a suggestion blurs the field first. Closing immediately
+              // removes the button before the choice is applied.
+              window.setTimeout(() => setQrDismissed(true), 200);
+            }}
             onPaste={attach.onPaste}
             placeholder={isNote ? "Write an internal note…" : "Type a message"}
             aria-label={isNote ? "Internal note" : "Message"}

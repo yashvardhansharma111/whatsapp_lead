@@ -682,14 +682,21 @@ function TicketDetailModal({ ticket, onClose }: { ticket: TicketRow | null; onCl
       description={`#${ticket?.id.slice(-6).toUpperCase() ?? ""} · ${ticket?.department ?? "No department"}`}
     >
       <div className="space-y-4">
-        {contact && (
+        {contact ? (
           <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5">
             <Avatar name={contact.name} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-slate-900">{contact.name}</p>
               {contact.phone && <p className="text-xs text-slate-500">{contact.phone}</p>}
             </div>
+            {ticket?.conversationId && (
+              <a href={`/inbox?c=${ticket.conversationId}`} className="ml-auto shrink-0 text-xs font-medium text-emerald-700 hover:underline">
+                Open chat
+              </a>
+            )}
           </div>
+        ) : (
+          <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-500">No contact on this ticket.</p>
         )}
 
         <div className="grid grid-cols-2 gap-3 text-sm">

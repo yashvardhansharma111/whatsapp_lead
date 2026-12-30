@@ -131,6 +131,27 @@ export function GeneralTab() {
   }
   // A category deactivated by the platform stays on accounts that already had it, so
   // keep it selectable here even though the active list no longer includes it.
+  const savedDays = Array.isArray(data?.businessDays) ? data.businessDays : [1, 2, 3, 4, 5];
+  const profileDirty = seeded && (
+    name !== (data?.tenant?.name ?? "") ||
+    domain !== (data?.tenant?.domain ?? "") ||
+    timezone !== (data?.timezone ?? "Asia/Kolkata") ||
+    startTime !== (data?.businessHoursStart ?? "09:00") ||
+    endTime !== (data?.businessHoursEnd ?? "18:00") ||
+    [...businessDays].sort((a, b) => a - b).join(",") !== [...savedDays].sort((a, b) => a - b).join(",") ||
+    categoryId !== (categoryData?.category?.id ?? "") ||
+    facebook !== (data?.socialLinks?.facebook ?? "") ||
+    instagram !== (data?.socialLinks?.instagram ?? "") ||
+    twitter !== (data?.socialLinks?.twitter ?? "") ||
+    linkedin !== (data?.socialLinks?.linkedin ?? "") ||
+    website !== (data?.socialLinks?.website ?? "") ||
+    smtpHost !== (data?.smtpHost ?? "") ||
+    smtpPort !== (data?.smtpPort ? String(data.smtpPort) : "587") ||
+    smtpUser !== (data?.smtpUser ?? "") ||
+    smtpFrom !== (data?.smtpFrom ?? "") ||
+    smtpPass.trim() !== ""
+  );
+
   const categoryOptions = [
     ...(categoryData?.categories ?? []),
     ...(categoryData?.category && !categoryData.categories.some((c) => c.id === categoryData.category!.id)
@@ -341,7 +362,7 @@ export function GeneralTab() {
         )}
 
         <div className="mt-5 flex justify-end max-sm:[&>button]:h-10 max-sm:[&>button]:w-full border-t border-slate-100 pt-4">
-          <Button onClick={() => save.mutate()} disabled={save.isPending || !name.trim()}>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || !name.trim() || !profileDirty}>
             <Save className="h-4 w-4" />
             {save.isPending ? "Saving…" : saved ? "Saved!" : "Save Changes"}
           </Button>

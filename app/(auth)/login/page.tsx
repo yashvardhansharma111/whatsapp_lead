@@ -79,9 +79,12 @@ function SignInForm() {
       redirect: false,
     });
     if (result?.error) {
+      const code = (result as { code?: string }).code ?? "";
       const msg = result.error.includes("EMAIL_NOT_VERIFIED")
         ? "Please verify your email before logging in. Check your inbox for the verification link."
-        : "Invalid email or password";
+        : code.includes("signs in")
+          ? code
+          : "Invalid email or password";
       setError(msg);
     } else {
       const session = await getSession();

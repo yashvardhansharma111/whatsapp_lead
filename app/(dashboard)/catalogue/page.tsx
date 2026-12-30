@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Package, Pencil, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
 import { Button, Card, EmptyState, Modal, PageHeader, Skeleton, inputClass } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { useNumberFilter } from "@/hooks/useWhatsAppNumbers";
 import { uploadTemplateMedia } from "@/hooks/useTemplates";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export default function CataloguePage() {
   const [status, setStatus] = useState<Product["review"] | "all">("all");
   const [editing, setEditing] = useState<Product | null | "new">(null);
   const qc = useQueryClient();
+  const { showToast } = useToast();
 
   const { data: numbers = [], isLoading } = useQuery<NumberStatus[]>({
     queryKey: ["catalogue-status"],
@@ -165,7 +167,21 @@ export default function CataloguePage() {
                 size="sm"
                 variant="secondary"
                 disabled={productsFetching}
-                onClick={() => { void refetchProducts(); }}
+                onClick={() => {
+                  void refetchProducts().then((result) => {
+                    if (result.isError) {
+                      showToast("Couldn't refresh the catalogue.", "error");
+                      return;
+                    }
+                    const count = result.data?.products?.length ?? 0;
+                    showToast(
+                      count === 0
+                        ? "Checked with Meta. No products came back."
+                        : `Checked with Meta. ${count} product${count === 1 ? "" : "s"}.`,
+                      "success",
+                    );
+                  });
+                }}
               >
                 <RefreshCw className={cn("h-3.5 w-3.5", productsFetching && "animate-spin")} />
                 {productsFetching && !productsLoading ? "Syncing…" : "Sync"}

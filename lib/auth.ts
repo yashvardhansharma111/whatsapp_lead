@@ -101,7 +101,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password:   { label: "Password",  type: "password" },
         tenantSlug: { label: "Workspace", type: "text"     },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         console.log("[auth] authorize: called with email:", (credentials as any)?.email);
 
         const parsed = loginSchema.safeParse(credentials);
@@ -122,6 +122,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         let res: Response;
         try {
           const tenantSlug = (credentials as any)?.tenantSlug;
+          const headers = (request as { headers?: { get?: (name: string) => string | null } & Record<string, string | undefined> } | undefined)?.headers;
+          const headerHost = (typeof headers?.get === "function"
+            ? headers.get("x-forwarded-host") || headers.get("host")
+            : headers?.["x-forwarded-host"] || headers?.host) || "";
+          const host = String(headerHost).split(",")[0].trim();
           res = await fetch(loginUrl, {
             method:  "POST",
             headers: { "Content-Type": "application/json" },
@@ -129,6 +134,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               email:      parsed.data.email,
               password:   parsed.data.password,
               ...(tenantSlug ? { tenantSlug } : {}),
+              ...(host ? { host } : {}),
             }),
             cache:   "no-store",
           });
@@ -143,6 +149,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           let errBody = "";
           try { errBody = await res.text(); } catch {}
           console.error("[auth] authorize: NestJS returned non-OK. Body:", errBody);
+          const wrongHost = errBody.match(/WRONG_HOST:([^"\\]+)/);
+          if (wrongHost) {
+            const { CredentialsSignin } = await import("next-auth");
+            const err = new CredentialsSignin();
+            err.code = wrongHost[1];
+            throw err;
+          }
           return null;
         }
 

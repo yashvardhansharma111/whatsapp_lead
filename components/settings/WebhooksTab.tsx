@@ -482,6 +482,14 @@ export function WebhooksTab() {
     queryKey: ["webhook-endpoints"],
     queryFn: () => fetch("/api/webhooks").then((r) => r.json()),
   });
+  const { data: apiAccess } = useQuery<{ planAllows: boolean }>({
+    queryKey: ["webhooks-apikey"],
+    queryFn: async () => {
+      const json = await fetch("/api/webhooks/apikey").then((r) => r.json());
+      return (json?.data ?? json) as { planAllows: boolean };
+    },
+  });
+  const canUseApi = apiAccess?.planAllows === true;
 
   const deleteEp = useMutation({
     mutationFn: (id: string) => fetch(`/api/webhooks/${id}`, { method: "DELETE" }).then((r) => r.json()),
@@ -528,7 +536,7 @@ export function WebhooksTab() {
           tone="blue"
           title={`Outgoing webhooks${data?.endpoints?.length ? ` (${data.endpoints.length})` : ""}`}
           description="We POST to your URL the moment a chosen event happens, signed so you can prove it came from us."
-          action={
+          action={canUseApi ? (
             <button
               onClick={() => setShowAdd((v) => !v)}
               className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
@@ -536,7 +544,7 @@ export function WebhooksTab() {
               <Plus className="h-3.5 w-3.5" />
               Add endpoint
             </button>
-          }
+          ) : undefined}
         />
 
         <div className="mt-4 space-y-4">
@@ -545,7 +553,7 @@ export function WebhooksTab() {
           header against an HMAC-SHA256 of the raw body, keyed with that endpoint&apos;s secret.
         </p>
 
-        {showAdd && (
+        {canUseApi && showAdd && (
           <div className="mb-4">
             <AddEndpointForm
               onAdded={() => {

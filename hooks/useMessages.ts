@@ -79,6 +79,10 @@ interface ConversationFilters {
   assignedToId?: string;
   /** Threads the AI has actually answered in, not merely those with the switch on. */
   hasAiReply?: boolean;
+  /** Chats that have an assignee, whatever their status. */
+  hasAssignee?: boolean;
+  /** Name, phone, or the last message. */
+  search?: string;
   /** Narrow the inbox to threads that arrived on one connected number. */
   whatsappIntegrationId?: string;
   limit?: number;
@@ -110,6 +114,8 @@ export function useConversations(filters?: ConversationFilters) {
       if (filters?.status) params.set("status", filters.status);
       if (filters?.assignedToId) params.set("assignedToId", filters.assignedToId);
       if (filters?.hasAiReply) params.set("hasAiReply", "true");
+      if (filters?.hasAssignee) params.set("hasAssignee", "true");
+      if (filters?.search) params.set("search", filters.search);
       if (filters?.limit) params.set("limit", String(filters.limit));
       if (filters?.whatsappIntegrationId) params.set("whatsappIntegrationId", filters.whatsappIntegrationId);
       const res = await fetch(`/api/conversations?${params}`);

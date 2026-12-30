@@ -182,7 +182,7 @@ function SegmentsPageInner() {
       fetch("/api/segments/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rules: JSON.parse(debouncedKey) }),
+        body: JSON.stringify({ filters: { rules: JSON.parse(debouncedKey) } }),
       }).then((r) => json<Preview>(r)),
     placeholderData: (prev) => prev,
   });
@@ -210,7 +210,7 @@ function SegmentsPageInner() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const body = JSON.stringify({ name, description: description || (editingId ? null : undefined), rules: complete });
+      const body = JSON.stringify({ name, description: description || (editingId ? null : undefined), filters: { rules: complete } });
       const res = editingId
         ? await fetch(`/api/segments/${editingId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body })
         : await fetch("/api/segments", { method: "POST", headers: { "Content-Type": "application/json" }, body });

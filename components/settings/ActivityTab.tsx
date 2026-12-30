@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ScrollText } from "lucide-react";
-import { Card, DEFAULT_PAGE_SIZE, EmptyState, Pagination, Skeleton } from "@/components/ui";
+import { Download, ScrollText } from "lucide-react";
+import { Button, Card, DEFAULT_PAGE_SIZE, EmptyState, Pagination, Skeleton } from "@/components/ui";
 import { SettingsIntro } from "@/components/settings/SettingsPrimitives";
 import { timeAgo } from "@/lib/utils";
 
@@ -61,8 +61,41 @@ export function ActivityTab() {
     staleTime: 30_000,
   });
 
+  async function download() {
+    const collected: AuditLog[] = [];
+    for (let p = 1; p <= 20; p++) {
+      const r = await fetch(`/api/account/audit-logs?page=${p}&limit=100`);
+      const j = await r.json();
+      const logs: AuditLog[] = Array.isArray(j.data) ? j.data : (j.data?.logs ?? []);
+      collected.push(...logs);
+      const total = j.pagination?.total ?? j.data?.total ?? collected.length;
+      if (collected.length >= total || logs.length === 0) break;
+    }
+    const cell = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      ["when", "action", "by", "details"].join(","),
+      ...collected.map((row) => [row.createdAt, row.action, row.actor, row.details].map(cell).join(",")),
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "activity.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="secondary" size="sm" onClick={() => { void download(); }}>
+          <Download className="h-4 w-4" />
+          Export CSV
+        </Button>
+      </div>
       <SettingsIntro icon={ScrollText} title="Who did what, and when" storageKey="activity">
         Every change anyone on the team made in this workspace, newest first — useful when a setting
         is not what you remember leaving it as.

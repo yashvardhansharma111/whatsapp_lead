@@ -44,6 +44,7 @@ import { CreateSetModal } from "@/components/knowledge/CreateSetModal";
 import { SETS_KEY, useFaqSets, type FaqSet } from "@/components/knowledge/faqSets";
 import { postJson } from "@/components/knowledge/api";
 import { ExportButton } from "@/components/ExportButton";
+import { fetchAllPages } from "@/lib/fetchAll";
 import { FaqInterest } from "@/components/knowledge/FaqInterest";
 
 /**
@@ -153,12 +154,7 @@ export function FaqWorkbench() {
 
   const { data: docs = [], isLoading: docsLoading } = useQuery<KnowledgeDoc[]>({
     queryKey: ["knowledge"],
-    queryFn: async () => {
-      const res = await fetch("/api/knowledge");
-      if (!res.ok) throw new Error(`Failed to load documents (${res.status})`);
-      const json = await res.json();
-      return Array.isArray(json) ? json : (json.data ?? []);
-    },
+    queryFn: () => fetchAllPages<KnowledgeDoc>("/api/knowledge"),
     retry: false,
   });
   const { data: sets = [], isLoading: setsLoading } = useFaqSets();
